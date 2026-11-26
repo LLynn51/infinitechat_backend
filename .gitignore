@@ -1,0 +1,2 @@
+# Local dependency credentials. Commit only the example file.
+deploy/local/.env

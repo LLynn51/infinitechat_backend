@@ -15,7 +15,8 @@
 | 步骤 | 状态 | 内容 | 提交主题 |
 |---|---|---|---|
 | USR-001 | 已完成 | 建立可启动、可验证的 API/RPC 最小骨架 | `[USR-001] chore(user): scaffold api and rpc services` |
-| USR-002 | 计划中 | 建立本地依赖底座与环境配置 | 待定 |
+| USR-002 | 已完成 | 建立本地依赖底座与环境配置 | `[USR-002] chore(deploy): add local dependency foundation` |
+| USR-003 | 计划中 | 建立数据库迁移与 Model 边界 | 待定 |
 
 ## USR-001：建立最小骨架
 
@@ -91,3 +92,78 @@ goctl rpc protoc user.proto --go_out=. --go-grpc_out=. --zrpc_out=. --style go_z
 ### 下一步
 
 `USR-002` 建立可重复启动的本地依赖底座和环境配置，先明确 MySQL、Redis、etcd、Kafka、MinIO 的职责、版本、端口、健康检查与 Secret 注入方式，再连接业务代码。
+
+## USR-002：建立本地依赖底座
+
+### 目标
+
+- 提供一套可替换旧示例容器的新本地 Compose 栈。
+- 所有凭据从未提交的 `.env` 注入，仓库只保存变量名和占位符。
+- 允许在过渡期复用 infinitechatgo 的 Redis、etcd 和 Kafka。
+- 在应用 YAML 中明确标记旧项目连接信息及未来切换点。
+- 在真正初始化数据库、缓存和消息客户端之前验证配置映射。
+
+### 实现范围
+
+#### 新本地 Compose 栈
+
+`deploy/local/compose.yaml` 定义：
+
+- MySQL 8.0：端口 `3306`、独立数据卷和健康检查。
+- Redis 7.4：端口 `6379`、密码认证、AOF 和健康检查。
+- etcd 3.5.21：端口 `2379`、独立数据卷和健康检查。
+- Kafka 3.9.2：KRaft 单节点、端口 `9092` 和健康检查。
+- MinIO：端口 `9000/9001`、独立数据卷和健康检查。
+
+所有端口只绑定到 `127.0.0.1`。`docker compose down` 默认保留命名卷。
+
+#### Secret 和环境变量
+
+- `deploy/local/.env.example` 只包含 `CHANGE_ME` 占位符和非敏感默认值。
+- `.gitignore` 排除 `deploy/local/.env`。
+- `deploy/local/import-env.ps1` 将本地 `.env` 加载到当前 PowerShell 进程，但不打印值。
+- API/RPC 使用 `conf.UseEnv()` 展开 YAML 中的 `${VARIABLE}`。
+
+#### 应用配置
+
+- user-api 增加 MySQL、Redis、go-zero Cache、etcd、Kafka 和 MinIO 配置结构。
+- user-rpc 增加 MySQL、UserRedis、Cache 和 etcd 注册配置。
+- 所有来自参考项目的地址、键名和无认证假设都使用 `LEGACY-INFINITECHATGO` 注释标记。
+- 参考项目的 MySQL、MinIO 密码没有复制到目标仓库。
+
+#### 旧容器过渡复用
+
+本阶段启动并验证了：
+
+- `infinitechatgo-redis`：`redis-cli ping` 返回 `PONG`。
+- `infinitechatgo-etcd`：endpoint health 成功提交 proposal。
+- `infinitechatgo-kafka`：broker 可列出既有 topics。
+
+MySQL 的主机端口 `3306` 可连接，但没有猜测或验证其账号密码。没有发现可复用的 MinIO 容器。
+
+### 验证结果
+
+- `docker compose --env-file .env.example -f compose.yaml config --quiet`：通过。
+- `import-env.ps1`：成功加载 16 个占位符变量，未输出凭据值。
+- API/RPC 环境变量配置解析测试：通过。
+- `go test ./...`：通过。
+- user-api 使用环境化 YAML 启动，`GET /healthz` 返回 HTTP 200。
+- user-rpc 使用环境化 YAML 启动，并在旧 etcd 下创建 `user.rpc/<lease>` 注册键。
+
+### 本步明确不包含
+
+- 创建或提交真实 `.env`。
+- 使用未知密码登录现有 MySQL。
+- 启动新 Compose 栈；当前 `3306` 已被现有服务占用，且新密码仍待用户填写。
+- 执行建表、数据库迁移或初始化 MinIO Bucket。
+- 在 ServiceContext 中创建真实数据库、缓存、消息和对象存储客户端。
+
+### 已知问题
+
+- 旧 Redis 无密码且绑定到所有主机接口，只能作为临时本地依赖使用。
+- 新 Compose 栈尚未进行镜像拉取和全服务健康检查，需在用户填写 `.env` 并处理端口占用后验证。
+- 当前 Kafka advertised listener 面向宿主机进程；应用容器化时需要增加容器内部 listener。
+
+### 下一步
+
+`USR-003` 审计已有 7 组 SQL/Model，建立可重复执行的数据库迁移顺序，修正生成边界和事务接口，并在用户提供本地 MySQL 凭据后运行迁移与 Model 集成测试。

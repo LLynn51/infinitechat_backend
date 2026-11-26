@@ -3,6 +3,31 @@ ListenOn: 0.0.0.0:8105
 
 Mode: dev
 
+# LEGACY-INFINITECHATGO: user.rpc was registered under this key against the
+# example etcd at localhost:2379. Replace ETCD_ENDPOINT when switching stacks.
+Etcd:
+    Hosts:
+        - "${ETCD_ENDPOINT}"
+    Key: user.rpc
+
+# LEGACY-INFINITECHATGO: host, database name, and root-style access came from
+# the reference project. Credentials are now supplied only by local environment
+# variables and must be replaced for the new MySQL container.
+DataSource: "${MYSQL_USER}:${MYSQL_PASSWORD}@tcp(${MYSQL_HOST}:${MYSQL_PORT})/${MYSQL_DATABASE}?charset=utf8mb4&parseTime=True&loc=Local"
+
+# RpcServerConf already owns a Redis field internally, so this service keeps the
+# application cache connection under UserRedis, matching the reference design.
+# The legacy Redis container has no password; the new stack must have one.
+UserRedis:
+    Host: "${REDIS_HOST}:${REDIS_PORT}"
+    Pass: "${REDIS_PASSWORD}"
+    Type: node
+
+Cache:
+    -   Host: "${REDIS_HOST}:${REDIS_PORT}"
+        Pass: "${REDIS_PASSWORD}"
+        Type: node
+
 Log:
     Mode: console
     Stat: false

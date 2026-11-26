@@ -1,0 +1,76 @@
+# Local dependency foundation
+
+This directory owns the replaceable local dependency stack for the user module.
+Application services continue to run on the host during the early reproduction
+stages; containers expose their ports only on `127.0.0.1`.
+
+## New stack
+
+1. Copy `.env.example` to `.env`.
+2. Replace every `CHANGE_ME` value. Do not commit `.env`.
+3. Make sure ports `3306`, `6379`, `2379`, `9092`, `9000`, and `9001` are free.
+4. Validate and start the stack:
+
+   ```powershell
+   docker compose --env-file .env -f compose.yaml config
+   docker compose --env-file .env -f compose.yaml up -d
+   docker compose --env-file .env -f compose.yaml ps
+   ```
+
+5. Load the same variables before running Go services from the host:
+
+   ```powershell
+   . .\import-env.ps1
+   ```
+
+6. Stop containers without deleting data:
+
+   ```powershell
+   docker compose --env-file .env -f compose.yaml down
+   ```
+
+Named volumes intentionally survive `down`. Only use `down -v` when the local
+data is known to be disposable.
+
+## Temporary reuse of infinitechatgo services
+
+The 2026-11-26 audit found these stopped example containers:
+
+| Dependency | Container | Image | Host endpoint | Authentication |
+|---|---|---|---|---|
+| Redis | `infinitechatgo-redis` | `redis` | `127.0.0.1:6379` | none |
+| etcd | `infinitechatgo-etcd` | `gcr.io/etcd-development/etcd:v3.5.21` | `127.0.0.1:2379` | none |
+| Kafka | `infinitechatgo-kafka` | `apache/kafka:3.9.2` | `127.0.0.1:9092` | none |
+
+They can be reused temporarily:
+
+```powershell
+docker start infinitechatgo-redis infinitechatgo-etcd infinitechatgo-kafka
+```
+
+While reusing them, export `REDIS_PASSWORD` as an empty value. The application
+YAML files mark every field inherited from the example project. Replace those
+values when switching to this directory's Compose stack.
+
+The legacy Redis container publishes `6379` on all host interfaces and has no
+password. Treat it as temporary local-only infrastructure and do not expose the
+host to an untrusted network while it is running.
+
+MySQL was reachable on host port `3306`, but its owner and credentials were not
+inferred from the running process. The reference YAML used a privileged root
+account; this repository deliberately requires `MYSQL_USER` and
+`MYSQL_PASSWORD` to be supplied locally instead.
+
+No reusable MinIO container was present. The reference YAML used endpoint
+`http://localhost:9000` and default-style credentials; this repository does not
+copy those credentials and requires new values in `.env`.
+
+## Configuration ownership
+
+- `deploy/local/.env`: local credentials, ignored by Git.
+- `deploy/local/.env.example`: variable names and non-secret defaults.
+- `deploy/local/import-env.ps1`: loads `.env` into the current PowerShell process
+  without printing credential values.
+- `backend/service/user/api/etc/user-api.yaml`: user-api connection mapping.
+- `backend/service/user/rpc/etc/user.yaml`: user-rpc connection mapping.
+- `compose.yaml`: container versions, ports, health checks, volumes, network.

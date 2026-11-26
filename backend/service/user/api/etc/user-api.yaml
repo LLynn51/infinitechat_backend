@@ -2,6 +2,50 @@ Name: user-api
 Host: 0.0.0.0
 Port: 8104
 
+# LEGACY-INFINITECHATGO: localhost:3306 and database infiniteChat came from the
+# reference project. Supply MYSQL_USER and MYSQL_PASSWORD locally; do not copy
+# its privileged root credential into this repository. Change these variables
+# when the new MySQL container replaces the legacy service.
+DataSource: "${MYSQL_USER}:${MYSQL_PASSWORD}@tcp(${MYSQL_HOST}:${MYSQL_PORT})/${MYSQL_DATABASE}?charset=utf8mb4&parseTime=True&loc=Local"
+
+# LEGACY-INFINITECHATGO: infinitechatgo-redis uses localhost:6379 with no
+# password. Set REDIS_PASSWORD to an empty value only while reusing that
+# container; set a new password before switching to deploy/local/compose.yaml.
+Redis:
+    Host: "${REDIS_HOST}:${REDIS_PORT}"
+    Pass: "${REDIS_PASSWORD}"
+    Type: node
+
+Cache:
+    -   Host: "${REDIS_HOST}:${REDIS_PORT}"
+        Pass: "${REDIS_PASSWORD}"
+        Type: node
+
+# LEGACY-INFINITECHATGO: endpoint and key prefixes match the example etcd
+# container. They must be reviewed when services move into the new Compose
+# network or receive production names.
+Etcd:
+    Endpoints:
+        - "${ETCD_ENDPOINT}"
+    Prefix: /services/realtimeservice
+    RegisterKey: /services/user.api
+    PublicIP: 127.0.0.1
+
+# LEGACY-INFINITECHATGO: the example Kafka broker has no authentication and is
+# exposed at localhost:9092. Replace KAFKA_BROKER for the new stack.
+Kafka:
+    Brokers:
+        - "${KAFKA_BROKER}"
+
+# LEGACY-INFINITECHATGO: the endpoint came from the reference YAML, but its
+# default-style credentials are intentionally not copied. Fill all MINIO_*
+# values locally before object storage is initialized in a later stage.
+Minio:
+    Endpoint: "${MINIO_ENDPOINT}"
+    AccessKey: "${MINIO_ACCESS_KEY}"
+    SecretKey: "${MINIO_SECRET_KEY}"
+    Bucket: "${MINIO_BUCKET}"
+
 Log:
     Mode: console
     Stat: false
