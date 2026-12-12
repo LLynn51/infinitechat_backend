@@ -137,3 +137,148 @@ service user-api {
 	@handler refreshUri
 	get /refresh/uri (UserIdRequest) returns (WsUriResponse)
 }
+
+type ContactActorReq {
+	UserId string `path:"userId"`
+}
+
+type SearchUserReq {
+	UserId  string `path:"userId"`
+	Keyword string `form:"keyword"`
+}
+
+type GetFriendsReq {
+	UserId   string `path:"userId"`
+	PageNum  int32  `form:"pageNum,default=1"`
+	PageSize int32  `form:"pageSize,default=20"`
+	Key      string `form:"key,optional"`
+}
+
+type GetApplyListReq {
+	UserId   string `path:"userId"`
+	PageNum  int32  `form:"pageNum,default=1"`
+	PageSize int32  `form:"pageSize,default=20"`
+}
+
+type SendFriendRequestReq {
+	UserId        string `path:"userId"`
+	ReceiveuserId string `path:"receiveuserId"`
+	Msg           string `json:"msg,optional"`
+}
+
+type FriendActionReq {
+	UserId        string `path:"userId"`
+	ReceiveuserId string `path:"receiveuserId"`
+}
+
+type GetFriendDetailReq {
+	UserId   string `path:"userId"`
+	FriendId string `path:"friendId"`
+}
+
+type ModifyFriendApplicationStatusReq {
+	UserId         string   `path:"userId"`
+	Status         string   `path:"status"`
+	ReceiveuserIds []string `json:"receiveuserIds"`
+}
+
+type FriendDetailVO {
+	UserId    string `json:"userId"`
+	Nickname  string `json:"nickname"`
+	Avatar    string `json:"avatar"`
+	Email     string `json:"email"`
+	Phone     string `json:"phone"`
+	Signature string `json:"signature"`
+	Gender    int64  `json:"gender"`
+	SessionId string `json:"sessionId"`
+	Status    int64  `json:"status"`
+}
+
+type FriendPage {
+	List        []FriendDetailVO `json:"list"`
+	Total       int64            `json:"total"`
+	PageNum     int64            `json:"pageNum"`
+	PageSize    int64            `json:"pageSize"`
+	Pages       int64            `json:"pages"`
+	HasNext     bool             `json:"hasNext"`
+	HasPrevious bool             `json:"hasPrevious"`
+}
+
+type FriendApplicationVO {
+	ApplicationId string `json:"applicationId"`
+	UserId        string `json:"userId"`
+	Nickname      string `json:"nickname"`
+	Avatar        string `json:"avatar"`
+	Msg           string `json:"msg"`
+	Status        int64  `json:"status"`
+	IsReceiver    bool   `json:"isReceiver"`
+	Read          bool   `json:"read"`
+	Time          string `json:"time"`
+}
+
+type ApplicationPage {
+	List        []FriendApplicationVO `json:"list"`
+	Total       int64                 `json:"total"`
+	PageNum     int64                 `json:"pageNum"`
+	PageSize    int64                 `json:"pageSize"`
+	Pages       int64                 `json:"pages"`
+	HasNext     bool                  `json:"hasNext"`
+	HasPrevious bool                  `json:"hasPrevious"`
+}
+
+type CountResponse {
+	Count int64 `json:"count"`
+}
+
+type FriendRequestResponse {
+	Success       bool   `json:"success"`
+	ApplicationId string `json:"applicationId"`
+}
+
+type DirectSessionVO {
+	SessionId string `json:"sessionId"`
+	FriendId  string `json:"friendId"`
+}
+
+type FriendDecisionResponse {
+	Success  bool              `json:"success"`
+	Sessions []DirectSessionVO `json:"sessions"`
+}
+
+@server (
+	prefix:     /api/contact
+	group:      contact
+	middleware: Auth
+	timeout:    10s
+)
+service user-api {
+	@handler searchUser
+	get /:userId/user/search (SearchUserReq) returns (FriendDetailVO)
+
+	@handler getFriends
+	get /:userId/friend (GetFriendsReq) returns (FriendPage)
+
+	@handler sendFriendRequest
+	post /:userId/friend/:receiveuserId (SendFriendRequestReq) returns (FriendRequestResponse)
+
+	@handler getApplyList
+	get /:userId/apply (GetApplyListReq) returns (ApplicationPage)
+
+	@handler getUnreadApplyCount
+	get /:userId/applyCount (ContactActorReq) returns (CountResponse)
+
+	@handler deleteFriend
+	delete /:userId/friend/:receiveuserId (FriendActionReq) returns (ActionResponse)
+
+	@handler blockFriend
+	post /:userId/block/:receiveuserId (FriendActionReq) returns (ActionResponse)
+
+	@handler unblockFriend
+	delete /:userId/block/:receiveuserId (FriendActionReq) returns (ActionResponse)
+
+	@handler modifyFriendApplicationStatus
+	post /:userId/application/:status (ModifyFriendApplicationStatusReq) returns (FriendDecisionResponse)
+
+	@handler getFriendDetail
+	get /:userId/friend/:friendId (GetFriendDetailReq) returns (FriendDetailVO)
+}

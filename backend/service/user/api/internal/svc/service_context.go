@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"backend/common/account"
+	"backend/common/social"
 	"backend/common/storage"
 	"backend/migrations"
 	"backend/service/user/api/internal/config"
@@ -20,6 +21,7 @@ type ServiceContext struct {
 	Config  config.Config
 	DB      *sql.DB
 	Account *account.Service
+	Social  *social.Service
 	Auth    rest.Middleware
 }
 
@@ -46,6 +48,7 @@ func NewServiceContext(c config.Config) *ServiceContext {
 		}
 		result.DB = db
 		result.Account = service
+		result.Social = &social.Service{DB: db}
 	}
 	result.Auth = middleware.NewAuthMiddleware(result.Account).Handle
 	return result

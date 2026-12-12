@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"time"
 
+	contact "backend/service/user/api/internal/handler/contact"
 	health "backend/service/user/api/internal/handler/health"
 	user "backend/service/user/api/internal/handler/user"
 	"backend/service/user/api/internal/svc"
@@ -15,6 +16,66 @@ import (
 )
 
 func RegisterHandlers(server *rest.Server, serverCtx *svc.ServiceContext) {
+	server.AddRoutes(
+		rest.WithMiddlewares(
+			[]rest.Middleware{serverCtx.Auth},
+			[]rest.Route{
+				{
+					Method:  http.MethodPost,
+					Path:    "/:userId/application/:status",
+					Handler: contact.ModifyFriendApplicationStatusHandler(serverCtx),
+				},
+				{
+					Method:  http.MethodGet,
+					Path:    "/:userId/apply",
+					Handler: contact.GetApplyListHandler(serverCtx),
+				},
+				{
+					Method:  http.MethodGet,
+					Path:    "/:userId/applyCount",
+					Handler: contact.GetUnreadApplyCountHandler(serverCtx),
+				},
+				{
+					Method:  http.MethodPost,
+					Path:    "/:userId/block/:receiveuserId",
+					Handler: contact.BlockFriendHandler(serverCtx),
+				},
+				{
+					Method:  http.MethodDelete,
+					Path:    "/:userId/block/:receiveuserId",
+					Handler: contact.UnblockFriendHandler(serverCtx),
+				},
+				{
+					Method:  http.MethodGet,
+					Path:    "/:userId/friend",
+					Handler: contact.GetFriendsHandler(serverCtx),
+				},
+				{
+					Method:  http.MethodGet,
+					Path:    "/:userId/friend/:friendId",
+					Handler: contact.GetFriendDetailHandler(serverCtx),
+				},
+				{
+					Method:  http.MethodPost,
+					Path:    "/:userId/friend/:receiveuserId",
+					Handler: contact.SendFriendRequestHandler(serverCtx),
+				},
+				{
+					Method:  http.MethodDelete,
+					Path:    "/:userId/friend/:receiveuserId",
+					Handler: contact.DeleteFriendHandler(serverCtx),
+				},
+				{
+					Method:  http.MethodGet,
+					Path:    "/:userId/user/search",
+					Handler: contact.SearchUserHandler(serverCtx),
+				},
+			}...,
+		),
+		rest.WithPrefix("/api/contact"),
+		rest.WithTimeout(10000*time.Millisecond),
+	)
+
 	server.AddRoutes(
 		[]rest.Route{
 			{

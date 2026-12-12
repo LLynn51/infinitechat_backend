@@ -18,6 +18,7 @@
 | USR-002 | 已完成 | 建立本地依赖底座与环境配置 | `[USR-002] chore(deploy): add local dependency foundation` |
 | USR-003 | 已完成 | 建立数据库迁移、显式事务边界与隔离集成测试 | `[B01] feat(storage): add reproducible schema and transaction foundation` |
 | B02 | 已完成 | 账户、验证码、可撤销登录会话与 HTTP 鉴权 | `[B02] feat(auth): complete account lifecycle and revocable sessions` |
+| B03 | 已完成 | 好友、单聊会话与可靠通知记录 | `[B03] feat(contacts): complete friend lifecycle and atomic direct sessions` |
 
 ## USR-001：建立最小骨架
 
@@ -191,3 +192,14 @@ MySQL 的主机端口 `3306` 可连接，但没有猜测或验证其账号密码
 - go vet 账户/HTTP/User API 包通过；可执行程序通过实际 YAML 启动，healthz 返回 ok，匿名资料请求返回 401。
 - 三个固定测试邮箱仅在 infinitechat_test 库创建和清理；应用库未创建测试账户。迁移历史测试改用独立 infinitechat_migrations_test 库，避免并行测试相互干扰。
 - WS 地址当前由配置返回，真正 WS 认证和动态服务发现分别由 B04/B08 交付；头像和余额接口由 B06 交付。
+
+## B03：好友和单聊会话（2026-12-12）
+
+- 通过 goctl 从 user.api 生成并实现 10 个好友接口，全部绑定登录身份；批量处理支持全部请求，不保留参考实现只接受第一个的缺陷。
+- 新增 canonical direct_session 唯一用户对映射，接受申请时原子创建双向好友、会话、成员、持久通知和 Outbox。按用户 ID 排序加锁，重复/并发接受返回同一会话。
+- 已读与处理状态独立，支持双向申请关闭、七天过期与重新申请、拒绝后重新申请、删除后重新加好友。历史会话保留，拉黑/删除立即影响权威权限查询。
+- 实现未缓存的单聊权限策略，校验双方状态、双方好友关系、双方成员资格和会话确实属于此用户对，为 B04/RPC 共用。
+- 通知写入与业务同事务，保存待发布事件，不使用仅记日志或启动不受跟踪 goroutine 的通知方式；Kafka 重试和实时投递在 B08 完成。
+- verify.ps1 -Integration 全量通过，覆盖十个 HTTP 路由、越权拒绝、晚失败批量回滚、并发唯一性、拉黑/解除、删除/重加、双向申请、过期续期和精确 ID 往返。
+- 测试身份增加到 7 个固定邮箱，均仅使用隔离测试库并清理；用户应用库无测试账号。使用受 _test 库名保护的清理工具，不修改其他项目数据。
+- 接口语义和事件边界见 backend/docs/CONTACTS.md。下一阶段是 WS 单聊、可靠持久化确认、历史游标与离线恢复。

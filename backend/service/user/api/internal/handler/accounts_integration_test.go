@@ -17,7 +17,9 @@ import (
 
 	"backend/common/account"
 	"backend/common/authhttp"
+	"backend/common/social"
 	"backend/common/storage"
+	"backend/internal/testkit"
 	"backend/migrations"
 	"backend/service/user/api/internal/config"
 	"backend/service/user/api/internal/handler"
@@ -49,13 +51,20 @@ func TestIntegrationHTTPAccountsAndSMTP(t *testing.T) {
 		t.Fatal(err)
 	}
 	const mailbox = "http@infinitechat.test"
+	const peerMailbox = "http-peer@infinitechat.test"
 	cleanup := func() {
-		db.Exec("DELETE h FROM auth_spent_refresh h JOIN auth_session a ON a.session_id=h.session_id JOIN user u ON u.user_id=a.user_id WHERE u.email=?", mailbox)
-		db.Exec("DELETE a FROM auth_session a JOIN user u ON u.user_id=a.user_id WHERE u.email=?", mailbox)
-		db.Exec("DELETE b FROM user_balance b JOIN user u ON u.user_id=b.user_id WHERE u.email=?", mailbox)
-		db.Exec("DELETE FROM user WHERE email=?", mailbox)
-		db.Exec("DELETE FROM verification_code WHERE account=?", mailbox)
-		for _, key := range []string{"otp:" + mailbox, "password:" + mailbox, "otp-ip:127.0.0.1", "login-ip:127.0.0.1"} {
+		for _, value := range []string{mailbox, peerMailbox} {
+			var id string
+			if err := db.QueryRow("SELECT user_id FROM user WHERE email=?", value).Scan(&id); err == nil {
+				hash := sha256.Sum256([]byte("friend-request:" + id))
+				db.Exec("DELETE FROM auth_rate_limit WHERE limit_key=LOWER(HEX(?))", hash[:])
+			}
+		}
+		if err := testkit.CleanUsers(ctx, db, mailbox, peerMailbox); err != nil {
+			t.Error(err)
+		}
+		db.Exec("DELETE FROM verification_code WHERE account IN (?,?)", mailbox, peerMailbox)
+		for _, key := range []string{"otp:" + mailbox, "password:" + mailbox, "otp:" + peerMailbox, "password:" + peerMailbox, "otp-ip:127.0.0.1", "login-ip:127.0.0.1"} {
 			hash := sha256.Sum256([]byte(key))
 			db.Exec("DELETE FROM auth_rate_limit WHERE limit_key=LOWER(HEX(?))", hash[:])
 		}
@@ -73,7 +82,7 @@ func TestIntegrationHTTPAccountsAndSMTP(t *testing.T) {
 	c.Name = "user-api-integration"
 	c.Host = "127.0.0.1"
 	c.Port = 18104
-	serviceContext := &svc.ServiceContext{Config: c, DB: db, Account: service, Auth: middleware.NewAuthMiddleware(service).Handle}
+	serviceContext := &svc.ServiceContext{Config: c, DB: db, Account: service, Social: &social.Service{DB: db}, Auth: middleware.NewAuthMiddleware(service).Handle}
 	server, err := rest.NewServer(c.RestConf)
 	if err != nil {
 		t.Fatal(err)
@@ -217,6 +226,47 @@ func TestIntegrationHTTPAccountsAndSMTP(t *testing.T) {
 	request(http.MethodGet, "/api/user/getUserInfo?userId=1", login.Token, nil, 403)
 	request(http.MethodGet, "/api/user/getUserInfo", login.RefreshToken, nil, 401)
 	request(http.MethodPost, "/api/user/profile", login.Token, map[string]any{"nickname": "Updated", "description": "profile", "gender": 1}, 200)
+	// A second fixed identity exercises all contact routes. Only the account
+	// registration above needs SMTP; the peer uses the same tested bcrypt hash.
+	peerID, err := account.NewID()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec("INSERT INTO user(user_id,email,nickname,avatar,password) SELECT ?,?,'HTTP peer','',password FROM user WHERE user_id=?", peerID, peerMailbox, login.UserId); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec("INSERT INTO user_balance(user_id,balance) VALUES(?,0)", peerID); err != nil {
+		t.Fatal(err)
+	}
+	peerData := request(http.MethodPost, "/api/user/loginPassword", "", map[string]string{"account": peerMailbox, "password": "HTTP-password-123"}, 200)
+	var peer types.LoginResponse
+	if err := json.Unmarshal(peerData, &peer); err != nil {
+		t.Fatal(err)
+	}
+	actorPath := "/api/contact/" + login.UserId
+	peerPath := "/api/contact/" + peer.UserId
+	request(http.MethodGet, actorPath+"/user/search?keyword="+url.QueryEscape(peerMailbox), login.Token, nil, 200)
+	request(http.MethodPost, peerPath+"/friend/"+login.UserId, login.Token, map[string]string{"msg": "spoof"}, 403)
+	request(http.MethodPost, actorPath+"/friend/"+peer.UserId, login.Token, map[string]string{"msg": "hello"}, 200)
+	request(http.MethodGet, peerPath+"/apply", peer.Token, nil, 200)
+	countData := request(http.MethodGet, peerPath+"/applyCount", peer.Token, nil, 200)
+	var unread types.CountResponse
+	json.Unmarshal(countData, &unread)
+	if unread.Count != 1 {
+		t.Fatal("missing unread friend application")
+	}
+	request(http.MethodPost, peerPath+"/application/3", peer.Token, map[string]any{"receiveuserIds": []string{login.UserId}}, 200)
+	decisionData := request(http.MethodPost, peerPath+"/application/1", peer.Token, map[string]any{"receiveuserIds": []string{login.UserId}}, 200)
+	var decision types.FriendDecisionResponse
+	if err := json.Unmarshal(decisionData, &decision); err != nil || len(decision.Sessions) != 1 {
+		t.Fatal("friend approval did not return a session", err)
+	}
+	request(http.MethodGet, actorPath+"/friend", login.Token, nil, 200)
+	request(http.MethodGet, actorPath+"/friend/"+peer.UserId, login.Token, nil, 200)
+	request(http.MethodGet, actorPath+"/friend?pageNum=0", login.Token, nil, 400)
+	request(http.MethodPost, actorPath+"/block/"+peer.UserId, login.Token, nil, 200)
+	request(http.MethodDelete, actorPath+"/block/"+peer.UserId, login.Token, nil, 200)
+	request(http.MethodDelete, actorPath+"/friend/"+peer.UserId, login.Token, nil, 200)
 	data = request(http.MethodPost, "/api/user/auth/refresh", "", map[string]string{"refreshToken": login.RefreshToken}, 200)
 	var rotated types.LoginResponse
 	if err := json.Unmarshal(data, &rotated); err != nil {

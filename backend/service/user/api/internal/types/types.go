@@ -7,6 +7,96 @@ type ActionResponse struct {
 	Success bool `json:"success"`
 }
 
+type ApplicationPage struct {
+	List        []FriendApplicationVO `json:"list"`
+	Total       int64                 `json:"total"`
+	PageNum     int64                 `json:"pageNum"`
+	PageSize    int64                 `json:"pageSize"`
+	Pages       int64                 `json:"pages"`
+	HasNext     bool                  `json:"hasNext"`
+	HasPrevious bool                  `json:"hasPrevious"`
+}
+
+type ContactActorReq struct {
+	UserId string `path:"userId"`
+}
+
+type CountResponse struct {
+	Count int64 `json:"count"`
+}
+
+type DirectSessionVO struct {
+	SessionId string `json:"sessionId"`
+	FriendId  string `json:"friendId"`
+}
+
+type FriendActionReq struct {
+	UserId        string `path:"userId"`
+	ReceiveuserId string `path:"receiveuserId"`
+}
+
+type FriendApplicationVO struct {
+	ApplicationId string `json:"applicationId"`
+	UserId        string `json:"userId"`
+	Nickname      string `json:"nickname"`
+	Avatar        string `json:"avatar"`
+	Msg           string `json:"msg"`
+	Status        int64  `json:"status"`
+	IsReceiver    bool   `json:"isReceiver"`
+	Read          bool   `json:"read"`
+	Time          string `json:"time"`
+}
+
+type FriendDecisionResponse struct {
+	Success  bool              `json:"success"`
+	Sessions []DirectSessionVO `json:"sessions"`
+}
+
+type FriendDetailVO struct {
+	UserId    string `json:"userId"`
+	Nickname  string `json:"nickname"`
+	Avatar    string `json:"avatar"`
+	Email     string `json:"email"`
+	Phone     string `json:"phone"`
+	Signature string `json:"signature"`
+	Gender    int64  `json:"gender"`
+	SessionId string `json:"sessionId"`
+	Status    int64  `json:"status"`
+}
+
+type FriendPage struct {
+	List        []FriendDetailVO `json:"list"`
+	Total       int64            `json:"total"`
+	PageNum     int64            `json:"pageNum"`
+	PageSize    int64            `json:"pageSize"`
+	Pages       int64            `json:"pages"`
+	HasNext     bool             `json:"hasNext"`
+	HasPrevious bool             `json:"hasPrevious"`
+}
+
+type FriendRequestResponse struct {
+	Success       bool   `json:"success"`
+	ApplicationId string `json:"applicationId"`
+}
+
+type GetApplyListReq struct {
+	UserId   string `path:"userId"`
+	PageNum  int32  `form:"pageNum,default=1"`
+	PageSize int32  `form:"pageSize,default=20"`
+}
+
+type GetFriendDetailReq struct {
+	UserId   string `path:"userId"`
+	FriendId string `path:"friendId"`
+}
+
+type GetFriendsReq struct {
+	UserId   string `path:"userId"`
+	PageNum  int32  `form:"pageNum,default=1"`
+	PageSize int32  `form:"pageSize,default=20"`
+	Key      string `form:"key,optional"`
+}
+
 type HealthResponse struct {
 	Service string `json:"service"`
 	Status  string `json:"status"`
@@ -35,13 +125,30 @@ type LoginResponse struct {
 	WsServerUri  string `json:"wsServerUri"`
 }
 
+type ModifyFriendApplicationStatusReq struct {
+	UserId         string   `path:"userId"`
+	Status         string   `path:"status"`
+	ReceiveuserIds []string `json:"receiveuserIds"`
+}
+
 type RefreshTokenRequest struct {
 	RefreshToken string `json:"refreshToken"`
+}
+
+type SearchUserReq struct {
+	UserId  string `path:"userId"`
+	Keyword string `form:"keyword"`
 }
 
 type SendCaptchaReq struct {
 	Account string `form:"account"`
 	Purpose string `form:"purpose,default=login"`
+}
+
+type SendFriendRequestReq struct {
+	UserId        string `path:"userId"`
+	ReceiveuserId string `path:"receiveuserId"`
+	Msg           string `json:"msg,optional"`
 }
 
 type UpdateProfileRequest struct {
