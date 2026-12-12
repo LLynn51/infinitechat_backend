@@ -28,6 +28,12 @@ func Open(ctx context.Context, dsn string) (*sql.DB, error) {
 	}
 	cfg.ParseTime = true
 	cfg.Loc = time.UTC
+	if cfg.Params == nil {
+		cfg.Params = map[string]string{}
+	}
+	// DATETIME defaults and explicit UTC writes must share one time basis,
+	// even when the database host runs in a different system time zone.
+	cfg.Params["time_zone"] = "'+00:00'"
 	cfg.MultiStatements = false
 	cfg.Timeout = 5 * time.Second
 	cfg.ReadTimeout = 10 * time.Second

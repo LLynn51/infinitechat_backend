@@ -245,12 +245,18 @@ func (c *client) writeLoop() {
 		case frame := <-c.send:
 			ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 			err := c.hub.Accounts.CheckIdentity(ctx, c.identity)
+			hidden := false
 			if err == nil && frame.Message != nil {
-				_, _, err = c.hub.Messages.CanRead(ctx, c.hub.Messages.DB, c.identity.UserID, int64(frame.Message.SessionID))
+				var joined int64
+				joined, _, err = c.hub.Messages.CanRead(ctx, c.hub.Messages.DB, c.identity.UserID, int64(frame.Message.SessionID))
+				hidden = err == nil && int64(frame.Message.Seq) < joined
 			}
 			cancel()
 			if err != nil {
 				return
+			}
+			if hidden {
+				continue
 			}
 			c.conn.SetWriteDeadline(time.Now().Add(5 * time.Second))
 			if err := c.conn.WriteJSON(frame); err != nil {

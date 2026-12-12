@@ -53,6 +53,7 @@ type MessageVO {
 	Body            MessageBody `json:"body"`
 	Nickname        string      `json:"nickname"`
 	Avatar          string      `json:"avatar"`
+	Role            *int64      `json:"role,omitempty"`
 	CreatedTime     string      `json:"createdTime"`
 }
 
@@ -108,4 +109,75 @@ service offline-api {
 
 	@handler markSessionRead
 	post /read (MarkReadReq) returns (ActionResponse)
+}
+
+type GetUnreadNotificationsReq {
+	UserId   string `path:"userId"`
+	PageNum  int32  `form:"pageNum,default=1"`
+	PageSize int32  `form:"pageSize,default=20"`
+}
+
+type NotificationActorReq {
+	UserId string `path:"userId"`
+}
+
+type MarkNotificationReq {
+	UserId         string `path:"userId"`
+	NotificationId string `path:"notificationId"`
+}
+
+type MarkNotificationBatchReq {
+	UserId          string   `path:"userId"`
+	NotificationIds []string `json:"notificationIds"`
+}
+
+type NotificationVO {
+	Id          string      `json:"id"`
+	MessageId   string      `json:"messageId"`
+	Type        int         `json:"type"`
+	Content     interface{} `json:"content"`
+	IsRead      bool        `json:"isRead"`
+	CreatedTime string      `json:"createdTime"`
+}
+
+type NotificationPage {
+	List        []NotificationVO `json:"list"`
+	Total       int64            `json:"total"`
+	PageNum     int64            `json:"pageNum"`
+	PageSize    int64            `json:"pageSize"`
+	Pages       int64            `json:"pages"`
+	HasNext     bool             `json:"hasNext"`
+	HasPrevious bool             `json:"hasPrevious"`
+}
+
+type NotificationCountResponse {
+	Count int64 `json:"count"`
+}
+
+type MarkNotificationResponse {
+	Success bool  `json:"success"`
+	Changed int64 `json:"changed"`
+}
+
+@server (
+	prefix:     /api/offline/notification
+	group:      systemnotification
+	middleware: Auth
+	timeout:    10s
+)
+service offline-api {
+	@handler getUnreadNotifications
+	get /:userId/unread (GetUnreadNotificationsReq) returns (NotificationPage)
+
+	@handler getUnreadCount
+	get /:userId/unread/count (NotificationActorReq) returns (NotificationCountResponse)
+
+	@handler markAsRead
+	post /:userId/read/:notificationId (MarkNotificationReq) returns (MarkNotificationResponse)
+
+	@handler markAsReadBatch
+	post /:userId/read/batch (MarkNotificationBatchReq) returns (MarkNotificationResponse)
+
+	@handler markAllAsRead
+	post /:userId/read/all (NotificationActorReq) returns (MarkNotificationResponse)
 }

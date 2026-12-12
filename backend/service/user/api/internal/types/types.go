@@ -25,6 +25,13 @@ type CountResponse struct {
 	Count int64 `json:"count"`
 }
 
+type CreateGroupRequest struct {
+	CreatorId       string   `json:"creatorId,optional"`
+	MemberIds       []string `json:"memberIds"`
+	Name            string   `json:"name,optional"`
+	ClientRequestId string   `json:"clientRequestId,optional"`
+}
+
 type DirectSessionVO struct {
 	SessionId string `json:"sessionId"`
 	FriendId  string `json:"friendId"`
@@ -97,9 +104,75 @@ type GetFriendsReq struct {
 	Key      string `form:"key,optional"`
 }
 
+type GetGroupMembersReq struct {
+	SessionId string `path:"sessionId"`
+	PageNum   int32  `form:"pageNum,default=1"`
+	PageSize  int32  `form:"pageSize,default=20"`
+}
+
+type GetUserGroupsReq struct {
+	UserId   string `path:"userId"`
+	PageNum  int32  `form:"pageNum,default=1"`
+	PageSize int32  `form:"pageSize,default=20"`
+}
+
+type GroupBatchVO struct {
+	SuccessIds []string `json:"successIds"`
+	FailedIds  []string `json:"failedIds"`
+}
+
+type GroupCreatedVO struct {
+	SessionId       string   `json:"sessionId"`
+	SessionName     string   `json:"sessionName"`
+	SessionType     int      `json:"sessionType"`
+	Avatar          string   `json:"avatar"`
+	CreatorId       string   `json:"creatorId"`
+	MembersCount    int      `json:"membersCount"`
+	FailedMemberIds []string `json:"failedMemberIds"`
+}
+
+type GroupExitRequest struct {
+	SessionId string `json:"sessionId"`
+	UserId    string `json:"userId,optional"`
+}
+
+type GroupMemberPage struct {
+	List        []GroupMemberVO `json:"list"`
+	Total       int64           `json:"total"`
+	PageNum     int64           `json:"pageNum"`
+	PageSize    int64           `json:"pageSize"`
+	Pages       int64           `json:"pages"`
+	HasNext     bool            `json:"hasNext"`
+	HasPrevious bool            `json:"hasPrevious"`
+}
+
+type GroupMemberVO struct {
+	UserId   string `json:"userId"`
+	Nickname string `json:"nickname"`
+	Avatar   string `json:"avatar"`
+	Role     int64  `json:"role"`
+	State    int64  `json:"state"`
+}
+
+type GroupSessionReq struct {
+	SessionId string `path:"sessionId"`
+}
+
 type HealthResponse struct {
 	Service string `json:"service"`
 	Status  string `json:"status"`
+}
+
+type InviteGroupRequest struct {
+	SessionId  string   `json:"sessionId"`
+	InviterId  string   `json:"inviterId,optional"`
+	InviteeIds []string `json:"inviteeIds"`
+}
+
+type KickGroupMembersRequest struct {
+	SessionId  string   `json:"sessionId"`
+	OperatorId string   `json:"operatorId,optional"`
+	MemberIds  []string `json:"memberIds"`
 }
 
 type LoginCodeRequest struct {
@@ -135,6 +208,12 @@ type RefreshTokenRequest struct {
 	RefreshToken string `json:"refreshToken"`
 }
 
+type RenameGroupReq struct {
+	SessionId  string `json:"sessionId"`
+	OperatorId string `json:"operatorId,optional"`
+	Name       string `json:"name"`
+}
+
 type SearchUserReq struct {
 	UserId  string `path:"userId"`
 	Keyword string `form:"keyword"`
@@ -151,10 +230,43 @@ type SendFriendRequestReq struct {
 	Msg           string `json:"msg,optional"`
 }
 
+type SetGroupRoleReq struct {
+	SessionId    string `json:"sessionId"`
+	OperatorId   string `json:"operatorId,optional"`
+	TargetUserId string `json:"targetUserId"`
+	Role         int64  `json:"role"`
+}
+
+type TransferGroupReq struct {
+	SessionId  string `json:"sessionId"`
+	UserId     string `json:"userId,optional"`
+	NewOwnerId string `json:"newOwnerId"`
+}
+
 type UpdateProfileRequest struct {
 	Nickname    string `json:"nickname"`
 	Description string `json:"description,optional"`
 	Gender      int64  `json:"gender"`
+}
+
+type UserGroupPage struct {
+	List        []UserGroupVO `json:"list"`
+	Total       int64         `json:"total"`
+	PageNum     int64         `json:"pageNum"`
+	PageSize    int64         `json:"pageSize"`
+	Pages       int64         `json:"pages"`
+	HasNext     bool          `json:"hasNext"`
+	HasPrevious bool          `json:"hasPrevious"`
+}
+
+type UserGroupVO struct {
+	SessionId   string `json:"sessionId"`
+	SessionName string `json:"sessionName"`
+	Avatar      string `json:"avatar"`
+	CreatorId   string `json:"creatorId"`
+	Role        int64  `json:"role"`
+	MemberCount int64  `json:"memberCount"`
+	CreatedTime string `json:"createdTime"`
 }
 
 type UserIdRequest struct {

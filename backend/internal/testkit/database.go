@@ -46,11 +46,17 @@ func CleanUsers(ctx context.Context, db *sql.DB, accounts ...string) error {
 		for _, sid := range sessions {
 			// Messages are owned by their conversation; removing fixture users
 			// must not leave sequence, replay or unread rows for later runs.
-			for _,statement:=range []string{"DELETE FROM message_index WHERE session_id=?","DELETE FROM message WHERE session_id=?","DELETE FROM session_read_state WHERE session_id=?","DELETE FROM session_sequence WHERE session_id=?"}{
+			for _, statement := range []string{"DELETE FROM message_index WHERE session_id=?", "DELETE FROM message WHERE session_id=?", "DELETE FROM session_read_state WHERE session_id=?", "DELETE FROM session_sequence WHERE session_id=?"} {
 				var exists int
-				table:=strings.Split(statement," ")[2]
-				if err:=db.QueryRowContext(ctx,"SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name=?",table).Scan(&exists);err!=nil{return err}
-				if exists!=0{if _,err:=db.ExecContext(ctx,statement,sid);err!=nil{return err}}
+				table := strings.Split(statement, " ")[2]
+				if err := db.QueryRowContext(ctx, "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name=?", table).Scan(&exists); err != nil {
+					return err
+				}
+				if exists != 0 {
+					if _, err := db.ExecContext(ctx, statement, sid); err != nil {
+						return err
+					}
+				}
 			}
 			for _, statement := range []string{"DELETE FROM event_outbox WHERE aggregate_key=CAST(? AS CHAR)", "DELETE FROM direct_session WHERE session_id=?", "DELETE FROM user_session WHERE session_id=?", "DELETE FROM session WHERE session_id=?"} {
 				if _, err := db.ExecContext(ctx, statement, sid); err != nil {
@@ -71,8 +77,23 @@ func CleanUsers(ctx context.Context, db *sql.DB, accounts ...string) error {
 			"DELETE FROM user WHERE user_id=?",
 		}
 		var ticketsExist int
-		if err:=db.QueryRowContext(ctx,"SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='ws_ticket'").Scan(&ticketsExist);err!=nil{return err}
-		if ticketsExist!=0{if _,err:=db.ExecContext(ctx,"DELETE FROM ws_ticket WHERE user_id=?",id);err!=nil{return err}}
+		if err := db.QueryRowContext(ctx, "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='ws_ticket'").Scan(&ticketsExist); err != nil {
+			return err
+		}
+		if ticketsExist != 0 {
+			if _, err := db.ExecContext(ctx, "DELETE FROM ws_ticket WHERE user_id=?", id); err != nil {
+				return err
+			}
+		}
+		var groupRequestsExist int
+		if err := db.QueryRowContext(ctx, "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='group_request'").Scan(&groupRequestsExist); err != nil {
+			return err
+		}
+		if groupRequestsExist != 0 {
+			if _, err := db.ExecContext(ctx, "DELETE FROM group_request WHERE user_id=?", id); err != nil {
+				return err
+			}
+		}
 		for _, statement := range statements {
 			args := []any{id}
 			if strings.Count(statement, "?") == 2 {

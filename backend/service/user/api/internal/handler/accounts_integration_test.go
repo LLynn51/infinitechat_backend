@@ -80,6 +80,7 @@ func TestIntegrationHTTPAccountsAndSMTP(t *testing.T) {
 		t.Fatal(err)
 	}
 	c.Name = "user-api-integration"
+	c.DevServer.Enabled = false
 	c.Host = "127.0.0.1"
 	c.Port = 18104
 	serviceContext := &svc.ServiceContext{Config: c, DB: db, Account: service, Social: &social.Service{DB: db}, Auth: middleware.NewAuthMiddleware(service).Handle}

@@ -1,12 +1,14 @@
 $ErrorActionPreference='Stop'
 . (Join-Path $PSScriptRoot 'import-env.ps1')
 $env:GOTOOLCHAIN='local'
+$env:RPC_ADDR='127.0.0.1:8105'
 $taskRoot=[System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../..'))
 $runtimeDir=Join-Path $taskRoot '.runtime'
 $buildDir=Join-Path $runtimeDir ('build-'+[DateTime]::UtcNow.ToString('yyyyMMddHHmmssfff'))
 New-Item -ItemType Directory -Path $buildDir -Force | Out-Null
 $definitions=@(
     @{name='user-api';package='./service/user/api';config='service/user/api/etc/user-api.yaml';port=8104},
+    @{name='user-rpc';package='./service/user/rpc';config='service/user/rpc/etc/user.yaml';port=8105},
     @{name='offline';package='./service/offline/api';config='service/offline/api/etc/offline-api.yaml';port=8101},
     @{name='realtime';package='./service/realtime';config='service/realtime/etc/realtime.yaml';port=8102}
 )
@@ -17,6 +19,8 @@ try {
         & go build -o $binaryPath $definition.package
         if($LASTEXITCODE -ne 0){throw ('Build failed: '+$definition.name)}
     }
+    & go build -o (Join-Path $buildDir 'check-rpc.exe') ./cmd/check-rpc
+    if($LASTEXITCODE -ne 0){throw 'RPC probe build failed'}
 } finally { Pop-Location }
 & (Join-Path $PSScriptRoot 'stop-backend.ps1')
 $records=@()
@@ -31,6 +35,12 @@ try {
     foreach($record in $records){
         $ready=$false
         for($attempt=0;$attempt -lt 60;$attempt++){
+            if($record.name -eq 'user-rpc'){
+                & (Join-Path $buildDir 'check-rpc.exe') 2>$null | Out-Null
+                if($LASTEXITCODE -eq 0){$ready=$true;break}
+                Start-Sleep -Milliseconds 250
+                continue
+            }
             try{$health=Invoke-RestMethod ('http://127.0.0.1:'+ $record.port+'/healthz') -TimeoutSec 1;if($health.status -eq 'ok'){$ready=$true;break}}catch{}
             Start-Sleep -Milliseconds 250
         }

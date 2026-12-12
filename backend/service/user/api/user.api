@@ -298,3 +298,156 @@ service user-api {
 	@handler issueWsTicket
 	post /ws/ticket returns (WsTicketResponse)
 }
+
+type CreateGroupRequest {
+	CreatorId       string   `json:"creatorId,optional"`
+	MemberIds       []string `json:"memberIds"`
+	Name            string   `json:"name,optional"`
+	ClientRequestId string   `json:"clientRequestId,optional"`
+}
+
+type InviteGroupRequest {
+	SessionId  string   `json:"sessionId"`
+	InviterId  string   `json:"inviterId,optional"`
+	InviteeIds []string `json:"inviteeIds"`
+}
+
+type KickGroupMembersRequest {
+	SessionId  string   `json:"sessionId"`
+	OperatorId string   `json:"operatorId,optional"`
+	MemberIds  []string `json:"memberIds"`
+}
+
+type GroupExitRequest {
+	SessionId string `json:"sessionId"`
+	UserId    string `json:"userId,optional"`
+}
+
+type GetGroupMembersReq {
+	SessionId string `path:"sessionId"`
+	PageNum   int32  `form:"pageNum,default=1"`
+	PageSize  int32  `form:"pageSize,default=20"`
+}
+
+type GetUserGroupsReq {
+	UserId   string `path:"userId"`
+	PageNum  int32  `form:"pageNum,default=1"`
+	PageSize int32  `form:"pageSize,default=20"`
+}
+
+type GroupSessionReq {
+	SessionId string `path:"sessionId"`
+}
+
+type TransferGroupReq {
+	SessionId  string `json:"sessionId"`
+	UserId     string `json:"userId,optional"`
+	NewOwnerId string `json:"newOwnerId"`
+}
+
+type SetGroupRoleReq {
+	SessionId    string `json:"sessionId"`
+	OperatorId   string `json:"operatorId,optional"`
+	TargetUserId string `json:"targetUserId"`
+	Role         int64  `json:"role"`
+}
+
+type RenameGroupReq {
+	SessionId  string `json:"sessionId"`
+	OperatorId string `json:"operatorId,optional"`
+	Name       string `json:"name"`
+}
+
+type GroupCreatedVO {
+	SessionId       string   `json:"sessionId"`
+	SessionName     string   `json:"sessionName"`
+	SessionType     int      `json:"sessionType"`
+	Avatar          string   `json:"avatar"`
+	CreatorId       string   `json:"creatorId"`
+	MembersCount    int      `json:"membersCount"`
+	FailedMemberIds []string `json:"failedMemberIds"`
+}
+
+type GroupBatchVO {
+	SuccessIds []string `json:"successIds"`
+	FailedIds  []string `json:"failedIds"`
+}
+
+type GroupMemberVO {
+	UserId   string `json:"userId"`
+	Nickname string `json:"nickname"`
+	Avatar   string `json:"avatar"`
+	Role     int64  `json:"role"`
+	State    int64  `json:"state"`
+}
+
+type GroupMemberPage {
+	List        []GroupMemberVO `json:"list"`
+	Total       int64           `json:"total"`
+	PageNum     int64           `json:"pageNum"`
+	PageSize    int64           `json:"pageSize"`
+	Pages       int64           `json:"pages"`
+	HasNext     bool            `json:"hasNext"`
+	HasPrevious bool            `json:"hasPrevious"`
+}
+
+type UserGroupVO {
+	SessionId   string `json:"sessionId"`
+	SessionName string `json:"sessionName"`
+	Avatar      string `json:"avatar"`
+	CreatorId   string `json:"creatorId"`
+	Role        int64  `json:"role"`
+	MemberCount int64  `json:"memberCount"`
+	CreatedTime string `json:"createdTime"`
+}
+
+type UserGroupPage {
+	List        []UserGroupVO `json:"list"`
+	Total       int64         `json:"total"`
+	PageNum     int64         `json:"pageNum"`
+	PageSize    int64         `json:"pageSize"`
+	Pages       int64         `json:"pages"`
+	HasNext     bool          `json:"hasNext"`
+	HasPrevious bool          `json:"hasPrevious"`
+}
+
+@server (
+	prefix:     /api/group
+	group:      group
+	middleware: Auth
+	timeout:    15s
+)
+service user-api {
+	@handler createGroup
+	post / (CreateGroupRequest) returns (GroupCreatedVO)
+
+	@handler inviteGroup
+	post /invite (InviteGroupRequest) returns (GroupBatchVO)
+
+	@handler kickGroupMembers
+	post /kick (KickGroupMembersRequest) returns (GroupBatchVO)
+
+	@handler exitGroup
+	post /exit (GroupExitRequest) returns (ActionResponse)
+
+	@handler getGroupMembers
+	get /:sessionId/members (GetGroupMembersReq) returns (GroupMemberPage)
+
+	@handler getUserGroups
+	get /user/:userId (GetUserGroupsReq) returns (UserGroupPage)
+
+	@handler getGroupMemberCount
+	get /:sessionId/count (GroupSessionReq) returns (CountResponse)
+
+	@handler transferGroup
+	post /transfer (TransferGroupReq) returns (ActionResponse)
+
+	@handler setGroupRole
+	post /role (SetGroupRoleReq) returns (ActionResponse)
+
+	@handler dissolveGroup
+	post /dissolve (GroupExitRequest) returns (ActionResponse)
+
+	@handler renameGroup
+	post /rename (RenameGroupReq) returns (ActionResponse)
+}

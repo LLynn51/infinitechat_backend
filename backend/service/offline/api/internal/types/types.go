@@ -7,6 +7,12 @@ type ActionResponse struct {
 	Success bool `json:"success"`
 }
 
+type GetUnreadNotificationsReq struct {
+	UserId   string `path:"userId"`
+	PageNum  int32  `form:"pageNum,default=1"`
+	PageSize int32  `form:"pageSize,default=20"`
+}
+
 type HealthResponse struct {
 	Service string `json:"service"`
 	Status  string `json:"status"`
@@ -16,6 +22,21 @@ type HistoryMessageReq struct {
 	SessionId string `json:"sessionId"`
 	BeforeSeq string `json:"beforeSeq,optional"`
 	Limit     int32  `json:"limit,default=30"`
+}
+
+type MarkNotificationBatchReq struct {
+	UserId          string   `path:"userId"`
+	NotificationIds []string `json:"notificationIds"`
+}
+
+type MarkNotificationReq struct {
+	UserId         string `path:"userId"`
+	NotificationId string `path:"notificationId"`
+}
+
+type MarkNotificationResponse struct {
+	Success bool  `json:"success"`
+	Changed int64 `json:"changed"`
 }
 
 type MarkReadReq struct {
@@ -48,7 +69,35 @@ type MessageVO struct {
 	Body            MessageBody `json:"body"`
 	Nickname        string      `json:"nickname"`
 	Avatar          string      `json:"avatar"`
+	Role            *int64      `json:"role,omitempty"`
 	CreatedTime     string      `json:"createdTime"`
+}
+
+type NotificationActorReq struct {
+	UserId string `path:"userId"`
+}
+
+type NotificationCountResponse struct {
+	Count int64 `json:"count"`
+}
+
+type NotificationPage struct {
+	List        []NotificationVO `json:"list"`
+	Total       int64            `json:"total"`
+	PageNum     int64            `json:"pageNum"`
+	PageSize    int64            `json:"pageSize"`
+	Pages       int64            `json:"pages"`
+	HasNext     bool             `json:"hasNext"`
+	HasPrevious bool             `json:"hasPrevious"`
+}
+
+type NotificationVO struct {
+	Id          string      `json:"id"`
+	MessageId   string      `json:"messageId"`
+	Type        int         `json:"type"`
+	Content     interface{} `json:"content"`
+	IsRead      bool        `json:"isRead"`
+	CreatedTime string      `json:"createdTime"`
 }
 
 type OfflineDataReq struct {

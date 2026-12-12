@@ -20,6 +20,7 @@
 | B02 | 已完成 | 账户、验证码、可撤销登录会话与 HTTP 鉴权 | `[B02] feat(auth): complete account lifecycle and revocable sessions` |
 | B03 | 已完成 | 好友、单聊会话与可靠通知记录 | `[B03] feat(contacts): complete friend lifecycle and atomic direct sessions` |
 | B04 | 已完成 | 认证 WS、可靠单聊、序号游标和离线恢复 | `[B04] feat(messaging): add durable websocket chat and offline replay` |
+| B05 | 已完成 | 群生命周期、群消息、系统通知和认证 User RPC | `[B05] feat(groups): complete group lifecycle notifications and user rpc` |
 
 ## USR-001：建立最小骨架
 
@@ -216,3 +217,16 @@ MySQL 的主机端口 `3306` 可连接，但没有猜测或验证其账号密码
 - 相关包 go vet 通过。Windows 竞态运行器启动错误后，改用只读挂载源码的 Linux Go 1.26.1 容器运行 go test -race ./integration，通过；最终 WebSocket 依赖为 v1.5.3。
 - 测试新增三个 chat 固定邮箱，完整测试身份数量达到 10 个，全部使用隔离测试库并清理；后续阶段复用这三个集成测试角色。
 - 协议与边界见 backend/docs/MESSAGING.md。当前交付单节点即时推送，数据库与 Outbox 保证恢复基础；跨节点 Kafka 投递仍由 B08 完成，不据此声称整体完成。
+
+## B05：群聊、系统通知和 User RPC（2026-12-12）
+
+- 通过 goctl 生成并实现 11 个群接口，包含参考 7 个接口及群主转让、管理员设置、解散、改名。所有操作者绑定登录身份，角色为 Owner/Admin/Member，最多 200 人。
+- 创建支持请求 ID 幂等，邀请/踢人返回部分失败 ID。群主不可直接退出，必须先转让或解散；并发转让后恰好保留一个群主。禁用成员仍可被移除。
+- 群发送与成员修改通过用户行和会话行锁串行化；角色和接收者由服务端产生。新加入/重新加入的成员有独立 joined_seq 边界，历史、引用和延迟 WS 推送均不能越过边界。
+- 生成并实现 5 个系统通知接口，单个/批量/全部已读均检查归属，混入其他账户通知的批量请求整体失败；全部已读不再错误要求 notificationId。
+- 通过 goctl/protoc 生成六个业务 RPC，保留 Health，使用服务密钥认证。实际 TCP 测试覆盖每个 RPC、非法输入和无/错误密钥；权限查询使用权威状态，不保留陈旧拉黑缓存。
+- 增加 cmd/check-rpc，统一启动脚本新增 User RPC；setup 自动生成私有 RPC_SECRET，核心依赖新增 etcd。实际发现镜像无 shell，已将健康检查改为直接 etcdctl 并验证健康。
+- 所有本地 HTTP/RPC 服务绑定 loopback，关闭默认共享 6060 调试监听。MySQL 连接强制 UTC session，避免通知和群默认时间受数据库系统时区影响；集成测试验证此配置。
+- 最终 verify.ps1 -Integration、相关 go vet 和 verify-linux.ps1 的 Go race 检测全部通过，实际四个服务和认证 RPC 健康探测通过。
+- 继续复用已有 chat 三角色，完整测试身份保持 10 个；未在应用库创建测试账户。协议说明见 backend/docs/GROUPS_RPC.md。
+- Kafka 实时通知与跨节点投递仍属于 B08；下一阶段实现对象存储/头像、余额流水和可配置注册引导。

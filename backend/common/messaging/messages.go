@@ -70,6 +70,7 @@ type Message struct {
 	Body            Body      `json:"body"`
 	Nickname        string    `json:"nickname"`
 	Avatar          string    `json:"avatar"`
+	Role            *int64    `json:"role,omitempty"`
 	CreatedTime     time.Time `json:"createdTime"`
 }
 type Event struct {
@@ -90,7 +91,10 @@ func (s *Service) Send(ctx context.Context, actor int64, req Request) (Result, e
 	if actor <= 0 || req.SessionID <= 0 || (req.SenderID != 0 && int64(req.SenderID) != actor) {
 		return Result{}, account.Forbidden
 	}
-	if req.SessionType != 0 || req.ReceiverID == nil || *req.ReceiverID <= 0 || int64(*req.ReceiverID) == actor || !clientIDPattern.MatchString(req.ClientMessageID) {
+	if (req.SessionType != 0 && req.SessionType != 1) || !clientIDPattern.MatchString(req.ClientMessageID) {
+		return Result{}, account.Invalid
+	}
+	if (req.SessionType == 0 && (req.ReceiverID == nil || *req.ReceiverID <= 0 || int64(*req.ReceiverID) == actor)) || (req.SessionType == 1 && req.ReceiverID != nil) {
 		return Result{}, account.Invalid
 	}
 	if req.Type < 0 || req.Type > 2 || req.Body.RedPacketID != "" || req.Body.RedPacketWrapperText != "" || len(req.Body.Content) > 16384 || !utf8.ValidString(req.Body.Content) || strings.TrimSpace(req.Body.Content) == "" {
@@ -113,8 +117,13 @@ func (s *Service) Send(ctx context.Context, actor int64, req Request) (Result, e
 	fingerprint := fmt.Sprintf("%x", sha256.Sum256(canonical))
 	var result Result
 	err = storage.WithinTx(ctx, s.DB, func(tx *sql.Tx) error {
-		receiver := int64(*req.ReceiverID)
-		if err := social.LockUsers(ctx, tx, actor, receiver); err != nil {
+		var receiver int64
+		users := []int64{actor}
+		if req.ReceiverID != nil {
+			receiver = int64(*req.ReceiverID)
+			users = append(users, receiver)
+		}
+		if err := social.LockUsers(ctx, tx, users...); err != nil {
 			return err
 		}
 		if identity, err := account.Current(ctx); err == nil {
@@ -125,8 +134,22 @@ func (s *Service) Send(ctx context.Context, actor int64, req Request) (Result, e
 				return err
 			}
 		}
-		if err := s.Social.ValidateDirect(ctx, tx, actor, receiver, int64(req.SessionID)); err != nil {
-			return err
+		recipients := []ID{ID(actor), ID(receiver)}
+		var groupRole *int64
+		if req.SessionType == 0 {
+			if err := s.Social.ValidateDirect(ctx, tx, actor, receiver, int64(req.SessionID)); err != nil {
+				return err
+			}
+		} else {
+			role, ids, err := s.Social.GroupSendRecipients(ctx, tx, actor, int64(req.SessionID))
+			if err != nil {
+				return err
+			}
+			groupRole = &role
+			recipients = []ID{}
+			for _, id := range ids {
+				recipients = append(recipients, ID(id))
+			}
 		}
 		var storedFingerprint, storedBody string
 		err := tx.QueryRowContext(ctx, "SELECT fingerprint,body FROM message_index WHERE sender_id=? AND client_message_id=?", actor, req.ClientMessageID).Scan(&storedFingerprint, &storedBody)
@@ -138,15 +161,15 @@ func (s *Service) Send(ctx context.Context, actor int64, req Request) (Result, e
 				return err
 			}
 			result.Duplicate = true
-			result.Recipients = []ID{ID(actor), ID(receiver)}
+			result.Recipients = recipients
 			return nil
 		}
 		if err != sql.ErrNoRows {
 			return err
 		}
 		if req.Body.ReplyID > 0 {
-			var sessionID int64
-			err := tx.QueryRowContext(ctx, "SELECT session_id FROM message_index WHERE message_id=?", req.Body.ReplyID).Scan(&sessionID)
+			var sessionID, replySeq int64
+			err := tx.QueryRowContext(ctx, "SELECT session_id,seq FROM message_index WHERE message_id=?", req.Body.ReplyID).Scan(&sessionID, &replySeq)
 			if err == sql.ErrNoRows {
 				return account.Invalid
 			}
@@ -155,6 +178,13 @@ func (s *Service) Send(ctx context.Context, actor int64, req Request) (Result, e
 			}
 			if sessionID != int64(req.SessionID) {
 				return account.Invalid
+			}
+			joined, _, err := s.CanRead(ctx, tx, actor, sessionID)
+			if err != nil {
+				return err
+			}
+			if replySeq < joined {
+				return account.Forbidden
 			}
 		}
 		if _, err := tx.ExecContext(ctx, "INSERT INTO session_sequence(session_id,last_seq) VALUES(?,0) ON DUPLICATE KEY UPDATE session_id=VALUES(session_id)", req.SessionID); err != nil {
@@ -170,6 +200,7 @@ func (s *Service) Send(ctx context.Context, actor int64, req Request) (Result, e
 			return err
 		}
 		m := Message{MessageID: ID(messageID), SessionID: req.SessionID, Seq: ID(seq), SenderID: ID(actor), ReceiverID: req.ReceiverID, SessionType: req.SessionType, Type: req.Type, ClientMessageID: req.ClientMessageID, Body: req.Body, CreatedTime: time.Now().UTC().Truncate(time.Microsecond)}
+		m.Role = groupRole
 		if err := tx.QueryRowContext(ctx, "SELECT nickname,COALESCE(avatar,'') FROM user WHERE user_id=?", actor).Scan(&m.Nickname, &m.Avatar); err != nil {
 			return err
 		}
@@ -190,7 +221,7 @@ func (s *Service) Send(ctx context.Context, actor int64, req Request) (Result, e
 		if _, err := tx.ExecContext(ctx, "UPDATE session_sequence SET last_seq=? WHERE session_id=?", seq, req.SessionID); err != nil {
 			return err
 		}
-		result = Result{Message: m, Recipients: []ID{ID(actor), ID(receiver)}}
+		result = Result{Message: m, Recipients: recipients}
 		_, err = events.Record(ctx, tx, MessageTopic, strconv.FormatInt(int64(req.SessionID), 10), Event{m, result.Recipients})
 		return err
 	})
@@ -285,7 +316,7 @@ func (s *Service) MarkRead(ctx context.Context, actor, sid, seq int64) error {
 		if err != nil && err != sql.ErrNoRows {
 			return err
 		}
-		if seq > last || (seq > 0 && seq < joined) {
+		if seq > last || (seq > 0 && seq < joined-1) {
 			return account.Invalid
 		}
 		_, err = tx.ExecContext(ctx, `INSERT INTO session_read_state(user_id,session_id,joined_seq,read_seq) VALUES(?,?,?,?)

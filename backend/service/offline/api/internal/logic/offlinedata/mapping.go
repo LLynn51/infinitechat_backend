@@ -47,6 +47,7 @@ func messageVO(m messaging.Message) types.MessageVO {
 	if m.ReceiverID != nil {
 		result.ReceiverId = optionalID(*m.ReceiverID)
 	}
+	result.Role = m.Role
 	return result
 }
 func pageVO(page messaging.Page) *types.MessagePage {

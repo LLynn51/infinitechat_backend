@@ -71,7 +71,7 @@ services:
     volumes:
       - etcd-data:/etcd-data
     healthcheck:
-      test: ["CMD-SHELL", "ETCDCTL_API=3 etcdctl --endpoints=http://127.0.0.1:2379 endpoint health"]
+      test: ["CMD", "/usr/local/bin/etcdctl", "--endpoints=http://127.0.0.1:2379", "endpoint", "health"]
       interval: 5s
       timeout: 3s
       retries: 20

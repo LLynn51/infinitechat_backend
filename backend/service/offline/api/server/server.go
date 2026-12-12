@@ -5,6 +5,7 @@ import (
 	"backend/common/account"
 	"backend/common/authhttp"
 	"backend/common/messaging"
+	"backend/common/notifications"
 	"backend/service/offline/api/internal/handler"
 	"backend/service/offline/api/internal/svc"
 	"github.com/zeromicro/go-zero/rest"
@@ -13,10 +14,11 @@ import (
 )
 
 func Register(server *rest.Server, accounts *account.Service, messages *messaging.Service) {
-	ctx := &svc.ServiceContext{Account: accounts, Messages: messages, Auth: authhttp.Authenticate(accounts)}
+	ctx := &svc.ServiceContext{Account: accounts, Messages: messages, Notifications: &notifications.Service{DB: messages.DB}, Auth: authhttp.Authenticate(accounts)}
 	handler.RegisterHandlers(server, ctx)
 }
 func Handler(c rest.RestConf, accounts *account.Service, messages *messaging.Service) (http.Handler, error) {
+	c.DevServer.Enabled = false
 	server, err := rest.NewServer(c)
 	if err != nil {
 		return nil, err

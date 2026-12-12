@@ -1,8 +1,10 @@
 package main
 
 import (
+	rpcserver "backend/service/user/rpc/server"
 	"flag"
 	"fmt"
+	"log"
 
 	"backend/service/user/rpc/internal/config"
 	"backend/service/user/rpc/internal/server"
@@ -24,6 +26,10 @@ func main() {
 	var c config.Config
 	conf.MustLoad(*configFile, &c, conf.UseEnv())
 	ctx := svc.NewServiceContext(c)
+	defer ctx.Close()
+	if len(c.RPCSecret) < 32 {
+		log.Fatal("RPCSecret must contain at least 32 bytes")
+	}
 
 	s := zrpc.MustNewServer(c.RpcServerConf, func(grpcServer *grpc.Server) {
 		user.RegisterUserRpcServer(grpcServer, server.NewUserRpcServer(ctx))
@@ -33,6 +39,7 @@ func main() {
 		}
 	})
 	defer s.Stop()
+	s.AddUnaryInterceptors(rpcserver.Authorize(c.RPCSecret))
 
 	fmt.Printf("Starting rpc server at %s...\n", c.ListenOn)
 	s.Start()

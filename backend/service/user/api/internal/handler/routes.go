@@ -8,6 +8,7 @@ import (
 	"time"
 
 	contact "backend/service/user/api/internal/handler/contact"
+	group "backend/service/user/api/internal/handler/group"
 	health "backend/service/user/api/internal/handler/health"
 	user "backend/service/user/api/internal/handler/user"
 	"backend/service/user/api/internal/svc"
@@ -74,6 +75,71 @@ func RegisterHandlers(server *rest.Server, serverCtx *svc.ServiceContext) {
 		),
 		rest.WithPrefix("/api/contact"),
 		rest.WithTimeout(10000*time.Millisecond),
+	)
+
+	server.AddRoutes(
+		rest.WithMiddlewares(
+			[]rest.Middleware{serverCtx.Auth},
+			[]rest.Route{
+				{
+					Method:  http.MethodPost,
+					Path:    "/",
+					Handler: group.CreateGroupHandler(serverCtx),
+				},
+				{
+					Method:  http.MethodGet,
+					Path:    "/:sessionId/count",
+					Handler: group.GetGroupMemberCountHandler(serverCtx),
+				},
+				{
+					Method:  http.MethodGet,
+					Path:    "/:sessionId/members",
+					Handler: group.GetGroupMembersHandler(serverCtx),
+				},
+				{
+					Method:  http.MethodPost,
+					Path:    "/dissolve",
+					Handler: group.DissolveGroupHandler(serverCtx),
+				},
+				{
+					Method:  http.MethodPost,
+					Path:    "/exit",
+					Handler: group.ExitGroupHandler(serverCtx),
+				},
+				{
+					Method:  http.MethodPost,
+					Path:    "/invite",
+					Handler: group.InviteGroupHandler(serverCtx),
+				},
+				{
+					Method:  http.MethodPost,
+					Path:    "/kick",
+					Handler: group.KickGroupMembersHandler(serverCtx),
+				},
+				{
+					Method:  http.MethodPost,
+					Path:    "/rename",
+					Handler: group.RenameGroupHandler(serverCtx),
+				},
+				{
+					Method:  http.MethodPost,
+					Path:    "/role",
+					Handler: group.SetGroupRoleHandler(serverCtx),
+				},
+				{
+					Method:  http.MethodPost,
+					Path:    "/transfer",
+					Handler: group.TransferGroupHandler(serverCtx),
+				},
+				{
+					Method:  http.MethodGet,
+					Path:    "/user/:userId",
+					Handler: group.GetUserGroupsHandler(serverCtx),
+				},
+			}...,
+		),
+		rest.WithPrefix("/api/group"),
+		rest.WithTimeout(15000*time.Millisecond),
 	)
 
 	server.AddRoutes(

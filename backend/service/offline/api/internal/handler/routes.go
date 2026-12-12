@@ -9,6 +9,7 @@ import (
 
 	health "backend/service/offline/api/internal/handler/health"
 	offlinedata "backend/service/offline/api/internal/handler/offlinedata"
+	systemnotification "backend/service/offline/api/internal/handler/systemnotification"
 	"backend/service/offline/api/internal/svc"
 
 	"github.com/zeromicro/go-zero/rest"
@@ -53,6 +54,41 @@ func RegisterHandlers(server *rest.Server, serverCtx *svc.ServiceContext) {
 			}...,
 		),
 		rest.WithPrefix("/api/offline"),
+		rest.WithTimeout(10000*time.Millisecond),
+	)
+
+	server.AddRoutes(
+		rest.WithMiddlewares(
+			[]rest.Middleware{serverCtx.Auth},
+			[]rest.Route{
+				{
+					Method:  http.MethodPost,
+					Path:    "/:userId/read/:notificationId",
+					Handler: systemnotification.MarkAsReadHandler(serverCtx),
+				},
+				{
+					Method:  http.MethodPost,
+					Path:    "/:userId/read/all",
+					Handler: systemnotification.MarkAllAsReadHandler(serverCtx),
+				},
+				{
+					Method:  http.MethodPost,
+					Path:    "/:userId/read/batch",
+					Handler: systemnotification.MarkAsReadBatchHandler(serverCtx),
+				},
+				{
+					Method:  http.MethodGet,
+					Path:    "/:userId/unread",
+					Handler: systemnotification.GetUnreadNotificationsHandler(serverCtx),
+				},
+				{
+					Method:  http.MethodGet,
+					Path:    "/:userId/unread/count",
+					Handler: systemnotification.GetUnreadCountHandler(serverCtx),
+				},
+			}...,
+		),
+		rest.WithPrefix("/api/offline/notification"),
 		rest.WithTimeout(10000*time.Millisecond),
 	)
 }

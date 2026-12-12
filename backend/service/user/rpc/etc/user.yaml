@@ -1,7 +1,11 @@
 Name: user.rpc
-ListenOn: 0.0.0.0:8105
+ListenOn: 127.0.0.1:8105
+RPCSecret: "${RPC_SECRET}"
+AutoMigrate: true
 
 Mode: dev
+DevServer:
+    Enabled: false
 
 # LEGACY-INFINITECHATGO: user.rpc was registered under this key against the
 # example etcd at localhost:2379. Replace ETCD_ENDPOINT when switching stacks.

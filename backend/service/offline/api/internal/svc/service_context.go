@@ -7,6 +7,7 @@ import (
 	"backend/common/account"
 	"backend/common/app"
 	"backend/common/messaging"
+	"backend/common/notifications"
 	"backend/service/offline/api/internal/config"
 	"backend/service/offline/api/internal/middleware"
 	"context"
@@ -16,11 +17,12 @@ import (
 )
 
 type ServiceContext struct {
-	Config   config.Config
-	Auth     rest.Middleware
-	DB       *sql.DB
-	Account  *account.Service
-	Messages *messaging.Service
+	Config        config.Config
+	Auth          rest.Middleware
+	DB            *sql.DB
+	Account       *account.Service
+	Messages      *messaging.Service
+	Notifications *notifications.Service
 }
 
 func NewServiceContext(c config.Config) *ServiceContext {
@@ -35,6 +37,7 @@ func NewServiceContext(c config.Config) *ServiceContext {
 		result.DB = backend.DB
 		result.Account = backend.Accounts
 		result.Messages = backend.Messages
+		result.Notifications = &notifications.Service{DB: backend.DB}
 	}
 	result.Auth = middleware.NewAuthMiddleware(result.Account).Handle
 	return result

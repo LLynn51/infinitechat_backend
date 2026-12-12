@@ -8,7 +8,9 @@ import (
 
 type Config struct {
 	zrpc.RpcServerConf
-	DataSource string
-	UserRedis  redis.RedisConf
-	Cache      cache.CacheConf `json:",optional"`
+	DataSource  string
+	RPCSecret   string `json:",optional"`
+	AutoMigrate bool   `json:",default=false"`
+	UserRedis   redis.RedisConf
+	Cache       cache.CacheConf `json:",optional"`
 }

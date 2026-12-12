@@ -41,6 +41,10 @@ func TestIntegrationMigrationsAndTransactions(t *testing.T) {
 	db := testDatabase(t)
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
+	var sessionZone string
+	if err := db.QueryRowContext(ctx, "SELECT @@session.time_zone").Scan(&sessionZone); err != nil || sessionZone != "+00:00" {
+		t.Fatalf("database session not in UTC: %q %v", sessionZone, err)
+	}
 	var wg sync.WaitGroup
 	results := make(chan error, 3)
 	for i := 0; i < 3; i++ {
