@@ -4,7 +4,35 @@ This directory owns the replaceable local dependency stack for the user module.
 Application services continue to run on the host during the early reproduction
 stages; containers expose their ports only on `127.0.0.1`.
 
-## New stack
+## Automated isolated setup (PowerShell 7)
+
+From the repository root, run:
+
+```powershell
+.\deploy\local\setup.ps1 -CoreOnly
+.\deploy\local\verify.ps1 -Integration
+```
+
+Setup creates the ignored `.env` once, with random credentials. Default generated
+ports are MySQL `13306`, Redis `16379`, etcd `12379`, Kafka `19092`, and MinIO
+`19000/19001`, so the existing pilot stack can continue running. `-CoreOnly`
+starts MySQL and Redis; omit it when the later stages need all dependencies.
+Existing `.env` values and persistent volumes are preserved.
+
+The application database and the separate `infinitechat_test` database are owned
+by this Compose project. Integration tests refuse database names without the
+`_test` suffix. Verification runs all Go tests and applies the embedded schema
+to the application database. Credentials are loaded into process environment
+variables, never passed as command-line flags or printed.
+
+Run `go run ./cmd/migrate -status` from `backend` with `MYSQL_DSN` set to inspect
+applied migrations. The migrator serializes concurrent starts, checks checksums,
+and resumes interrupted idempotent table creation. Applied SQL files are
+immutable: add a new numbered migration when schema evolves. This migrator
+accepts only idempotent `CREATE TABLE IF NOT EXISTS` statements; non-idempotent
+alterations require a separately reviewed migration strategy.
+
+## Manual stack setup
 
 1. Copy `.env.example` to `.env`.
 2. Replace every `CHANGE_ME` value. Do not commit `.env`.

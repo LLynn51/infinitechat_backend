@@ -16,7 +16,7 @@
 |---|---|---|---|
 | USR-001 | 已完成 | 建立可启动、可验证的 API/RPC 最小骨架 | `[USR-001] chore(user): scaffold api and rpc services` |
 | USR-002 | 已完成 | 建立本地依赖底座与环境配置 | `[USR-002] chore(deploy): add local dependency foundation` |
-| USR-003 | 计划中 | 建立数据库迁移与 Model 边界 | 待定 |
+| USR-003 | 已完成 | 建立数据库迁移、显式事务边界与隔离集成测试 | `[B01] feat(storage): add reproducible schema and transaction foundation` |
 
 ## USR-001：建立最小骨架
 
@@ -167,3 +167,14 @@ MySQL 的主机端口 `3306` 可连接，但没有猜测或验证其账号密码
 ### 下一步
 
 `USR-003` 审计已有 7 组 SQL/Model，建立可重复执行的数据库迁移顺序，修正生成边界和事务接口，并在用户提供本地 MySQL 凭据后运行迁移与 Model 集成测试。
+
+## USR-003 / B01：可验证的数据底座（2026-12-12）
+
+- 修复工具链要求：原 go.mod 要求本机不存在的 Go 1.27.4；使用本机 Go 1.26.1 和参考项目已使用的依赖版本，go mod tidy 后全量编译测试通过。
+- 新增嵌入式 11 表迁移，不执行原红包 DDL 的 DROP TABLE，不继承外部默认头像地址；迁移文件校验忽略 CRLF/LF 差异，使用数据库命名锁串行启动并记录完成状态。
+- 生成的 Model 保持生成边界。新增 common/storage 显式 SQL 事务边界，领域操作将使用同一个 sql.Tx，避免事务期间缓存读取与提交前缓存失效。
+- 新增 setup.ps1 和 verify.ps1。独立 infinitechat-local 项目使用 MySQL 13306、Redis 16379；随机本地凭据仅保存在 Git 忽略的 .env，没有修改 pilot 容器。
+- 验证：verify.ps1 -Integration 全部通过，包括三个并发迁移、重复执行、11 表存在性、错误回滚、panic 回滚、唯一约束及校验和篡改拒绝；应用库迁移成功。
+- 测试没有创建用户账户。测试使用独立 infinitechat_test 库，事务夹具在测试结束清理。
+- 本阶段仅启动 MySQL/Redis；etcd、Kafka、MinIO 在对应业务集成阶段启动和验证。
+- 后续全后端阶段见 docs/BACKEND_PLAN.md；下一阶段实现账户、验证码和可撤销 Token，补齐 HTTP 身份上下文。

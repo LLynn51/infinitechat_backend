@@ -1,2 +1,8 @@
 # Local dependency credentials. Commit only the example file.
 deploy/local/.env
+
+# Local tools, binaries, runtime files and integration credentials.
+.idea/
+.runtime/
+backend/bin/
+*.test.exe

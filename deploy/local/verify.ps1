@@ -1,0 +1,19 @@
+[CmdletBinding()]
+param([switch]$Integration)
+$ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'import-env.ps1')
+$env:GOTOOLCHAIN = 'local'
+$mysqlBuilder = '{0}:{1}@tcp({2}:{3})/{4}?charset=utf8mb4&parseTime=true&loc=UTC'
+$env:MYSQL_DSN = $mysqlBuilder -f $env:MYSQL_USER,$env:MYSQL_PASSWORD,$env:MYSQL_HOST,$env:MYSQL_PORT,$env:MYSQL_DATABASE
+if ($Integration) {
+    $env:MYSQL_TEST_DSN = $mysqlBuilder -f $env:MYSQL_USER,$env:MYSQL_PASSWORD,$env:MYSQL_HOST,$env:MYSQL_PORT,'infinitechat_test'
+} else { Remove-Item Env:MYSQL_TEST_DSN -ErrorAction SilentlyContinue }
+Push-Location (Join-Path $PSScriptRoot '../../backend')
+try {
+    & go test -count=1 -timeout=120s ./...
+    if ($LASTEXITCODE -ne 0) { throw 'Backend tests failed' }
+    if ($Integration) {
+        & go run ./cmd/migrate
+        if ($LASTEXITCODE -ne 0) { throw 'Application migration failed' }
+    }
+} finally { Pop-Location }
