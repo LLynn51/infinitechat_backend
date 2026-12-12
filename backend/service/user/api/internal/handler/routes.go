@@ -8,6 +8,7 @@ import (
 	"time"
 
 	health "backend/service/user/api/internal/handler/health"
+	user "backend/service/user/api/internal/handler/user"
 	"backend/service/user/api/internal/svc"
 
 	"github.com/zeromicro/go-zero/rest"
@@ -23,5 +24,72 @@ func RegisterHandlers(server *rest.Server, serverCtx *svc.ServiceContext) {
 			},
 		},
 		rest.WithTimeout(2000*time.Millisecond),
+	)
+
+	server.AddRoutes(
+		[]rest.Route{
+			{
+				Method:  http.MethodPost,
+				Path:    "/auth/refresh",
+				Handler: user.RefreshTokenHandler(serverCtx),
+			},
+			{
+				Method:  http.MethodPost,
+				Path:    "/loginCode",
+				Handler: user.LoginCodeHandler(serverCtx),
+			},
+			{
+				Method:  http.MethodPost,
+				Path:    "/loginPassword",
+				Handler: user.LoginPasswordHandler(serverCtx),
+			},
+			{
+				Method:  http.MethodPost,
+				Path:    "/register",
+				Handler: user.RegisterHandler(serverCtx),
+			},
+			{
+				Method:  http.MethodGet,
+				Path:    "/sendCaptcha",
+				Handler: user.SendCaptchaHandler(serverCtx),
+			},
+			{
+				Method:  http.MethodPost,
+				Path:    "/updatePassword",
+				Handler: user.UpdatePasswordHandler(serverCtx),
+			},
+		},
+		rest.WithPrefix("/api/user"),
+		rest.WithTimeout(15000*time.Millisecond),
+	)
+
+	server.AddRoutes(
+		rest.WithMiddlewares(
+			[]rest.Middleware{serverCtx.Auth},
+			[]rest.Route{
+				{
+					Method:  http.MethodGet,
+					Path:    "/getUserInfo",
+					Handler: user.GetUserInfoHandler(serverCtx),
+				},
+				{
+					Method:  http.MethodPost,
+					Path:    "/logout",
+					Handler: user.LogoutHandler(serverCtx),
+				},
+				{
+					Method:  http.MethodPost,
+					Path:    "/profile",
+					Handler: user.UpdateProfileHandler(serverCtx),
+				},
+				{
+					Method:  http.MethodGet,
+					Path:    "/refresh/uri",
+					Handler: user.RefreshUriHandler(serverCtx),
+				},
+			}...,
+		),
+		rest.WithPrefix("/api/user"),
+		rest.WithTimeout(10000*time.Millisecond),
 	)
 }

@@ -12,6 +12,7 @@ import (
 type Config struct {
 	rest.RestConf
 	DataSource string
+	Account    AccountConfig `json:",optional"`
 	Redis      redis.RedisConf
 	Cache      cache.CacheConf `json:",optional"`
 	Etcd       struct {
@@ -29,4 +30,21 @@ type Config struct {
 		SecretKey string
 		Bucket    string
 	}
+}
+
+type AccountConfig struct {
+	OTPSecret      string `json:",optional"`
+	AccessMinutes  int    `json:",default=15"`
+	RefreshDays    int    `json:",default=7"`
+	BcryptCost     int    `json:",default=12"`
+	WSURL          string `json:",optional"`
+	AutoMigrate    bool   `json:",default=false"`
+	SMTPHost       string `json:",optional"`
+	SMTPPort       int    `json:",default=587"`
+	SMTPUser       string `json:",optional"`
+	SMTPPassword   string `json:",optional"`
+	SMTPFrom       string `json:",optional"`
+	SMTPRequireTLS bool   `json:",default=true"`
+	SMSURL         string `json:",optional"`
+	SMSKey         string `json:",optional"`
 }

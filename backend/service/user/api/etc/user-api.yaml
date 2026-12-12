@@ -2,6 +2,25 @@ Name: user-api
 Host: 0.0.0.0
 Port: 8104
 
+Account:
+    OTPSecret: "${OTP_SECRET}"
+    AccessMinutes: 15
+    RefreshDays: 7
+    BcryptCost: 12
+    WSURL: "ws://127.0.0.1:9101/ws/chat"
+    AutoMigrate: true
+    SMTPHost: "127.0.0.1"
+    SMTPPort: 11025
+    SMTPFrom: "noreply@infinitechat.local"
+    SMTPUser: "${SMTP_USER}"
+    SMTPPassword: "${SMTP_PASSWORD}"
+    SMTPRequireTLS: false
+    SMSURL: "${SMS_URL}"
+    SMSKey: "${SMS_KEY}"
+
+Middlewares:
+    Log: false
+
 # LEGACY-INFINITECHATGO: localhost:3306 and database infiniteChat came from the
 # reference project. Supply MYSQL_USER and MYSQL_PASSWORD locally; do not copy
 # its privileged root credential into this repository. Change these variables

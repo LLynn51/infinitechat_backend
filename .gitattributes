@@ -1,4 +1,6 @@
 *.go text eol=lf
+*.api text eol=lf
+*.proto text eol=lf
 *.mod text eol=lf
 *.sum text eol=lf
 *.sql text eol=lf

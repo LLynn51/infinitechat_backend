@@ -4,6 +4,7 @@
 package main
 
 import (
+	"backend/common/authhttp"
 	"flag"
 	"fmt"
 
@@ -27,6 +28,9 @@ func main() {
 	defer server.Stop()
 
 	ctx := svc.NewServiceContext(c)
+	defer ctx.Close()
+	authhttp.InstallErrorHandler()
+	server.Use(authhttp.Guard(ctx.Account))
 	handler.RegisterHandlers(server, ctx)
 
 	fmt.Printf("Starting server at %s:%d...\n", c.Host, c.Port)

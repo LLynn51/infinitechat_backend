@@ -5,7 +5,7 @@ $localRoot = $PSScriptRoot
 $envFile = Join-Path $localRoot '.env'
 if (!(Test-Path -LiteralPath $envFile)) {
     $localEnv = Get-Content -Raw -LiteralPath (Join-Path $localRoot '.env.example')
-    foreach ($name in @('MYSQL_PASSWORD','MYSQL_ROOT_PASSWORD','REDIS_PASSWORD','MINIO_SECRET_KEY')) {
+    foreach ($name in @('MYSQL_PASSWORD','MYSQL_ROOT_PASSWORD','REDIS_PASSWORD','MINIO_SECRET_KEY','OTP_SECRET')) {
         $randomValue = [Convert]::ToHexString([System.Security.Cryptography.RandomNumberGenerator]::GetBytes(24)).ToLowerInvariant()
         $localEnv = [regex]::Replace($localEnv, '(?m)^'+$name+'=.*$', $name+'='+$randomValue)
     }
@@ -17,14 +17,22 @@ if (!(Test-Path -LiteralPath $envFile)) {
     Set-Content -LiteralPath $envFile -Value $localEnv -Encoding utf8NoBOM
     Write-Host 'Created private .env with random local credentials.'
 }
+# Upgrade previously generated local environments without replacing credentials.
+$existingContent = Get-Content -Raw -LiteralPath $envFile
+if ($existingContent -notmatch '(?m)^OTP_SECRET=') {
+    $otpSecret = [Convert]::ToHexString([System.Security.Cryptography.RandomNumberGenerator]::GetBytes(32)).ToLowerInvariant()
+    Add-Content -LiteralPath $envFile -Value "`nOTP_SECRET=$otpSecret`nSMTP_USER=`nSMTP_PASSWORD=`nSMS_URL=`nSMS_KEY=" -Encoding utf8NoBOM
+}
 $composeArgs = @('compose','--env-file',$envFile,'-f',(Join-Path $localRoot 'compose.yaml'))
 & docker @composeArgs config --quiet
 if ($LASTEXITCODE -ne 0) { throw 'Invalid Compose configuration' }
-$services = if ($CoreOnly) { @('mysql','redis') } else { @() }
+$services = if ($CoreOnly) { @('mysql','redis','mailpit') } else { @() }
 & docker @composeArgs up -d --wait --wait-timeout 180 @services
 if ($LASTEXITCODE -ne 0) { throw 'Dependency startup failed' }
 # All expansion happens inside the owned container; no credential is placed in
 # host command arguments or printed. This grants only the isolated test schema.
 & docker exec infinitechat-mysql sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysql -uroot -e "CREATE DATABASE IF NOT EXISTS infinitechat_test CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci; GRANT ALL ON infinitechat_test.* TO ''$MYSQL_USER''@''%'';"'
 if ($LASTEXITCODE -ne 0) { throw 'Test schema initialization failed' }
+& docker exec infinitechat-mysql sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysql -uroot -e "CREATE DATABASE IF NOT EXISTS infinitechat_migrations_test CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci; GRANT ALL ON infinitechat_migrations_test.* TO ''$MYSQL_USER''@''%'';"'
+if ($LASTEXITCODE -ne 0) { throw 'Migration test schema initialization failed' }
 Write-Host 'Dependencies ready; test schema initialized.'

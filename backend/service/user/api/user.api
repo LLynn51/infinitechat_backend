@@ -1,13 +1,87 @@
 syntax = "v1"
 
 info (
-	title: "User API"
-	desc:  "User service HTTP API"
+	title: "InfiniteChat User API"
+	desc:  "Accounts and authenticated user operations"
 )
 
 type HealthResponse {
 	Service string `json:"service"`
 	Status  string `json:"status"`
+}
+
+type SendCaptchaReq {
+	Account string `form:"account"`
+	Purpose string `form:"purpose,default=login"`
+}
+
+type LoginPasswordRequest {
+	Account  string `json:"account"`
+	Password string `json:"password"`
+}
+
+type LoginCodeRequest {
+	Account string `json:"account"`
+	Code    string `json:"code"`
+}
+
+type UserRegisterRequest {
+	Account         string `json:"account"`
+	Password        string `json:"password"`
+	ConfirmPassword string `json:"confirmPassword"`
+	Code            string `json:"code"`
+	Nickname        string `json:"nickname"`
+}
+
+type UserUpdateRequest {
+	Account         string `json:"account"`
+	Password        string `json:"password"`
+	ConfirmPassword string `json:"confirmPassword"`
+	Code            string `json:"code"`
+}
+
+type RefreshTokenRequest {
+	RefreshToken string `json:"refreshToken"`
+}
+
+type UserIdRequest {
+	UserId string `form:"userId,optional"`
+}
+
+type UpdateProfileRequest {
+	Nickname    string `json:"nickname"`
+	Description string `json:"description,optional"`
+	Gender      int64  `json:"gender"`
+}
+
+type UserInfoResponse {
+	UserId      string `json:"userId"`
+	Account     string `json:"account"`
+	Nickname    string `json:"nickname"`
+	Avatar      string `json:"avatar"`
+	Description string `json:"description"`
+	Gender      int64  `json:"gender"`
+}
+
+type LoginResponse {
+	UserId       string `json:"userId"`
+	Account      string `json:"account"`
+	Nickname     string `json:"nickname"`
+	Avatar       string `json:"avatar"`
+	Description  string `json:"description"`
+	Gender       int64  `json:"gender"`
+	Token        string `json:"token"`
+	RefreshToken string `json:"refreshToken"`
+	ExpiresIn    int64  `json:"expiresIn"`
+	WsServerUri  string `json:"wsServerUri"`
+}
+
+type ActionResponse {
+	Success bool `json:"success"`
+}
+
+type WsUriResponse {
+	WsServerUri string `json:"wsServerUri"`
 }
 
 @server (
@@ -17,4 +91,49 @@ type HealthResponse {
 service user-api {
 	@handler health
 	get /healthz returns (HealthResponse)
+}
+
+@server (
+	prefix:  /api/user
+	group:   user
+	timeout: 15s
+)
+service user-api {
+	@handler sendCaptcha
+	get /sendCaptcha (SendCaptchaReq) returns (ActionResponse)
+
+	@handler register
+	post /register (UserRegisterRequest) returns (LoginResponse)
+
+	@handler loginPassword
+	post /loginPassword (LoginPasswordRequest) returns (LoginResponse)
+
+	@handler loginCode
+	post /loginCode (LoginCodeRequest) returns (LoginResponse)
+
+	@handler updatePassword
+	post /updatePassword (UserUpdateRequest) returns (ActionResponse)
+
+	@handler refreshToken
+	post /auth/refresh (RefreshTokenRequest) returns (LoginResponse)
+}
+
+@server (
+	prefix:     /api/user
+	group:      user
+	middleware: Auth
+	timeout:    10s
+)
+service user-api {
+	@handler logout
+	post /logout (UserIdRequest) returns (ActionResponse)
+
+	@handler getUserInfo
+	get /getUserInfo (UserIdRequest) returns (UserInfoResponse)
+
+	@handler updateProfile
+	post /profile (UpdateProfileRequest) returns (UserInfoResponse)
+
+	@handler refreshUri
+	get /refresh/uri (UserIdRequest) returns (WsUriResponse)
 }

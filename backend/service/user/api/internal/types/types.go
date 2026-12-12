@@ -3,7 +3,81 @@
 
 package types
 
+type ActionResponse struct {
+	Success bool `json:"success"`
+}
+
 type HealthResponse struct {
 	Service string `json:"service"`
 	Status  string `json:"status"`
+}
+
+type LoginCodeRequest struct {
+	Account string `json:"account"`
+	Code    string `json:"code"`
+}
+
+type LoginPasswordRequest struct {
+	Account  string `json:"account"`
+	Password string `json:"password"`
+}
+
+type LoginResponse struct {
+	UserId       string `json:"userId"`
+	Account      string `json:"account"`
+	Nickname     string `json:"nickname"`
+	Avatar       string `json:"avatar"`
+	Description  string `json:"description"`
+	Gender       int64  `json:"gender"`
+	Token        string `json:"token"`
+	RefreshToken string `json:"refreshToken"`
+	ExpiresIn    int64  `json:"expiresIn"`
+	WsServerUri  string `json:"wsServerUri"`
+}
+
+type RefreshTokenRequest struct {
+	RefreshToken string `json:"refreshToken"`
+}
+
+type SendCaptchaReq struct {
+	Account string `form:"account"`
+	Purpose string `form:"purpose,default=login"`
+}
+
+type UpdateProfileRequest struct {
+	Nickname    string `json:"nickname"`
+	Description string `json:"description,optional"`
+	Gender      int64  `json:"gender"`
+}
+
+type UserIdRequest struct {
+	UserId string `form:"userId,optional"`
+}
+
+type UserInfoResponse struct {
+	UserId      string `json:"userId"`
+	Account     string `json:"account"`
+	Nickname    string `json:"nickname"`
+	Avatar      string `json:"avatar"`
+	Description string `json:"description"`
+	Gender      int64  `json:"gender"`
+}
+
+type UserRegisterRequest struct {
+	Account         string `json:"account"`
+	Password        string `json:"password"`
+	ConfirmPassword string `json:"confirmPassword"`
+	Code            string `json:"code"`
+	Nickname        string `json:"nickname"`
+}
+
+type UserUpdateRequest struct {
+	Account         string `json:"account"`
+	Password        string `json:"password"`
+	ConfirmPassword string `json:"confirmPassword"`
+	Code            string `json:"code"`
+}
+
+type WsUriResponse struct {
+	WsServerUri string `json:"wsServerUri"`
 }

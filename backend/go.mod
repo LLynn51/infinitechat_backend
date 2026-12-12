@@ -8,6 +8,7 @@ require (
 	github.com/mattn/go-colorable v0.1.13
 	github.com/zeromicro/go-zero v1.9.2
 	go.uber.org/zap v1.24.0
+	golang.org/x/crypto v0.49.0
 	google.golang.org/grpc v1.65.0
 	google.golang.org/protobuf v1.36.5
 )
@@ -76,7 +77,6 @@ require (
 	go.uber.org/automaxprocs v1.6.0 // indirect
 	go.uber.org/mock v0.4.0 // indirect
 	go.uber.org/multierr v1.9.0 // indirect
-	golang.org/x/crypto v0.49.0 // indirect
 	golang.org/x/net v0.51.0 // indirect
 	golang.org/x/oauth2 v0.24.0 // indirect
 	golang.org/x/sys v0.42.0 // indirect

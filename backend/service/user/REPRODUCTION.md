@@ -17,6 +17,7 @@
 | USR-001 | 已完成 | 建立可启动、可验证的 API/RPC 最小骨架 | `[USR-001] chore(user): scaffold api and rpc services` |
 | USR-002 | 已完成 | 建立本地依赖底座与环境配置 | `[USR-002] chore(deploy): add local dependency foundation` |
 | USR-003 | 已完成 | 建立数据库迁移、显式事务边界与隔离集成测试 | `[B01] feat(storage): add reproducible schema and transaction foundation` |
+| B02 | 已完成 | 账户、验证码、可撤销登录会话与 HTTP 鉴权 | `[B02] feat(auth): complete account lifecycle and revocable sessions` |
 
 ## USR-001：建立最小骨架
 
@@ -178,3 +179,15 @@ MySQL 的主机端口 `3306` 可连接，但没有猜测或验证其账号密码
 - 测试没有创建用户账户。测试使用独立 infinitechat_test 库，事务夹具在测试结束清理。
 - 本阶段仅启动 MySQL/Redis；etcd、Kafka、MinIO 在对应业务集成阶段启动和验证。
 - 后续全后端阶段见 docs/BACKEND_PLAN.md；下一阶段实现账户、验证码和可撤销 Token，补齐 HTTP 身份上下文。
+
+## B02：账户和鉴权（2026-12-12）
+
+- 从 user.api 通过 goctl 生成 10 个业务接口（9 个参考项目账户接口，加资料编辑），实现注册、密码/验证码登录、资料查询/编辑、找回密码、刷新、退出和配置的 WS 地址查询。
+- 使用 bcrypt 成本 12；Access/Refresh 为独立随机不透明凭据，仅保存哈希。新登录撤销旧会话；刷新轮换两类凭据，重放旧 Refresh 撤销当前会话；退出、改密、封禁和软删除都阻止访问。
+- 验证码按 register/login/reset 隔离，五分钟有效、五次尝试、一次消费，持久化发送频率限制。实现 SMTP STARTTLS 和 HTTPS 短信网关适配，无固定验证码或日志验证码。
+- 业务身份来自可信上下文，忽略客户端身份 Header。受保护接口约束资源归属。解析错误返回 400，未登录 401，越权 403，频率限制 429，未配置的投递服务返回 503。
+- 本地新增仅绑定 loopback 的 Mailpit；生产 SMTP/SMS 凭据仍由部署配置提供，见 backend/docs/AUTH.md。
+- verify.ps1 -Integration 全量通过：生命周期、密码哈希、OTP 用途/过期/暴力尝试/重用、失败投递、并发刷新和重放撤销，以及真实 SMTP + HTTP 接口流程。修复测试发现的 MySQL 微秒舍入误判问题。
+- go vet 账户/HTTP/User API 包通过；可执行程序通过实际 YAML 启动，healthz 返回 ok，匿名资料请求返回 401。
+- 三个固定测试邮箱仅在 infinitechat_test 库创建和清理；应用库未创建测试账户。迁移历史测试改用独立 infinitechat_migrations_test 库，避免并行测试相互干扰。
+- WS 地址当前由配置返回，真正 WS 认证和动态服务发现分别由 B04/B08 交付；头像和余额接口由 B06 交付。

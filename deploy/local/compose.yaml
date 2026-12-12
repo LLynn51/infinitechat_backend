@@ -1,6 +1,16 @@
 name: infinitechat-local
 
 services:
+  mailpit:
+    image: axllent/mailpit:v1.27
+    container_name: infinitechat-mailpit
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:11025:1025"
+      - "127.0.0.1:18025:8025"
+    networks:
+      - infinitechat-local
+
   mysql:
     image: mysql:8.4
     container_name: infinitechat-mysql

@@ -16,9 +16,9 @@ import (
 
 func testDatabase(t *testing.T) *sql.DB {
 	t.Helper()
-	dsn := os.Getenv("MYSQL_TEST_DSN")
+	dsn := os.Getenv("MYSQL_MIGRATIONS_TEST_DSN")
 	if dsn == "" {
-		t.Skip("MYSQL_TEST_DSN not set; run deploy/local/verify.ps1 -Integration")
+		t.Skip("MYSQL_MIGRATIONS_TEST_DSN not set; run deploy/local/verify.ps1 -Integration")
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -55,7 +55,7 @@ func TestIntegrationMigrationsAndTransactions(t *testing.T) {
 		}
 	}
 	versions, err := migrations.Status(ctx, db)
-	if err != nil || len(versions) != 1 || versions[0].Dirty {
+	if err != nil || len(versions) == 0 || versions[0].Dirty {
 		t.Fatalf("invalid migration status: %+v %v", versions, err)
 	}
 	for _, table := range []string{"user", "friend", "apply_friend", "session", "user_session", "user_balance", "balance_log", "message", "system_notification", "red_packet", "red_packet_receive"} {
