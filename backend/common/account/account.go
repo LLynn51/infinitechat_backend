@@ -109,8 +109,9 @@ type Login struct {
 	WSURL        string `json:"wsServerUri"`
 }
 type Identity struct {
-	UserID    int64
-	SessionID string
+	UserID         int64
+	SessionID      string
+	CredentialHash string `json:"-"`
 }
 type identityKey struct{}
 
@@ -428,6 +429,7 @@ func (s *Service) Authenticate(ctx context.Context, token string) (Identity, err
 		return Identity{}, Unauthorized
 	}
 	var identity Identity
+	identity.CredentialHash = digest(token)
 	err := s.DB.QueryRowContext(ctx, `SELECT a.user_id,a.session_id FROM auth_session a JOIN user u ON u.user_id=a.user_id
 		WHERE a.access_hash=? AND a.revoked=FALSE AND a.access_expires>UTC_TIMESTAMP(6) AND u.state=0 AND u.is_delete=0`, digest(token)).Scan(&identity.UserID, &identity.SessionID)
 	if err == sql.ErrNoRows {

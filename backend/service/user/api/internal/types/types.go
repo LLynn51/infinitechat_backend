@@ -185,6 +185,11 @@ type UserUpdateRequest struct {
 	Code            string `json:"code"`
 }
 
+type WsTicketResponse struct {
+	Ticket    string `json:"ticket"`
+	ExpiresIn int64  `json:"expiresIn"`
+}
+
 type WsUriResponse struct {
 	WsServerUri string `json:"wsServerUri"`
 }

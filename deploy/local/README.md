@@ -39,6 +39,15 @@ flows and production SMTP/SMS configuration. Integration verification uses three
 fixed test identities, removes their database rows and captured mail, and keeps
 migration-history mutation tests in their own separate schema.
 
+`start-backend.ps1` builds and starts User API (8104), Offline API (8101), and
+Realtime (8102, WS 9101), recording only task-owned processes under `.runtime`.
+`stop-backend.ps1` validates recorded executable paths before stopping them.
+See `backend/docs/MESSAGING.md` for WS tickets, durable acknowledgements, replay
+and read cursors. `verify-linux.ps1` runs the messaging integration suite with the
+Go race detector in a read-only Linux toolchain container. Its module/build cache
+volumes are owned by the infinitechat development setup. The complete test suite
+uses ten fixed test identities; later feature tests reuse them.
+
 ## Manual stack setup
 
 1. Copy `.env.example` to `.env`.

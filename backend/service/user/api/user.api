@@ -282,3 +282,19 @@ service user-api {
 	@handler getFriendDetail
 	get /:userId/friend/:friendId (GetFriendDetailReq) returns (FriendDetailVO)
 }
+
+type WsTicketResponse {
+	Ticket    string `json:"ticket"`
+	ExpiresIn int64  `json:"expiresIn"`
+}
+
+@server (
+	prefix:     /api/user
+	group:      user
+	middleware: Auth
+	timeout:    10s
+)
+service user-api {
+	@handler issueWsTicket
+	post /ws/ticket returns (WsTicketResponse)
+}

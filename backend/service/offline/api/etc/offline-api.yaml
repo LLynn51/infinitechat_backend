@@ -1,5 +1,12 @@
 Name: offline-api
-Host: 0.0.0.0
+Host: 127.0.0.1
 Port: 8101
 
-# TODO: add MySQL, Redis, etcd, Kafka, Canal, and logging configuration.
+DataSource: "${MYSQL_USER}:${MYSQL_PASSWORD}@tcp(${MYSQL_HOST}:${MYSQL_PORT})/${MYSQL_DATABASE}?charset=utf8mb4&parseTime=true&loc=UTC"
+OTPSecret: "${OTP_SECRET}"
+AutoMigrate: true
+Middlewares:
+  Log: false
+Log:
+  Mode: console
+  Stat: false

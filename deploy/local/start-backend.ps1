@@ -1,0 +1,44 @@
+$ErrorActionPreference='Stop'
+. (Join-Path $PSScriptRoot 'import-env.ps1')
+$env:GOTOOLCHAIN='local'
+$taskRoot=[System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../..'))
+$runtimeDir=Join-Path $taskRoot '.runtime'
+$buildDir=Join-Path $runtimeDir ('build-'+[DateTime]::UtcNow.ToString('yyyyMMddHHmmssfff'))
+New-Item -ItemType Directory -Path $buildDir -Force | Out-Null
+$definitions=@(
+    @{name='user-api';package='./service/user/api';config='service/user/api/etc/user-api.yaml';port=8104},
+    @{name='offline';package='./service/offline/api';config='service/offline/api/etc/offline-api.yaml';port=8101},
+    @{name='realtime';package='./service/realtime';config='service/realtime/etc/realtime.yaml';port=8102}
+)
+Push-Location (Join-Path $taskRoot 'backend')
+try {
+    foreach($definition in $definitions){
+        $binaryPath=Join-Path $buildDir ($definition.name+'.exe')
+        & go build -o $binaryPath $definition.package
+        if($LASTEXITCODE -ne 0){throw ('Build failed: '+$definition.name)}
+    }
+} finally { Pop-Location }
+& (Join-Path $PSScriptRoot 'stop-backend.ps1')
+$records=@()
+try {
+    foreach($definition in $definitions){
+        $binaryPath=Join-Path $buildDir ($definition.name+'.exe')
+        $configPath=Join-Path (Join-Path $taskRoot 'backend') $definition.config
+        $process=Start-Process -FilePath $binaryPath -ArgumentList @('-f',('"{0}"' -f $configPath)) -WorkingDirectory (Join-Path $taskRoot 'backend') -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $runtimeDir ($definition.name+'.stdout.log')) -RedirectStandardError (Join-Path $runtimeDir ($definition.name+'.stderr.log'))
+        $records+=@{name=$definition.name;id=$process.Id;path=$binaryPath;port=$definition.port}
+        ConvertTo-Json -InputObject @($records) | Set-Content -LiteralPath (Join-Path $runtimeDir 'services.json') -Encoding utf8NoBOM
+    }
+    foreach($record in $records){
+        $ready=$false
+        for($attempt=0;$attempt -lt 60;$attempt++){
+            try{$health=Invoke-RestMethod ('http://127.0.0.1:'+ $record.port+'/healthz') -TimeoutSec 1;if($health.status -eq 'ok'){$ready=$true;break}}catch{}
+            Start-Sleep -Milliseconds 250
+        }
+        if(!$ready){throw ('Health check failed: '+$record.name+'; inspect .runtime logs')}
+        Write-Host ($record.name+' ready on '+$record.port)
+    }
+    Write-Host 'WebSocket: ws://127.0.0.1:9101/ws/chat'
+} catch {
+    & (Join-Path $PSScriptRoot 'stop-backend.ps1')
+    throw
+}

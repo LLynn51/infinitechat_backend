@@ -153,4 +153,19 @@ func RegisterHandlers(server *rest.Server, serverCtx *svc.ServiceContext) {
 		rest.WithPrefix("/api/user"),
 		rest.WithTimeout(10000*time.Millisecond),
 	)
+
+	server.AddRoutes(
+		rest.WithMiddlewares(
+			[]rest.Middleware{serverCtx.Auth},
+			[]rest.Route{
+				{
+					Method:  http.MethodPost,
+					Path:    "/ws/ticket",
+					Handler: user.IssueWsTicketHandler(serverCtx),
+				},
+			}...,
+		),
+		rest.WithPrefix("/api/user"),
+		rest.WithTimeout(10000*time.Millisecond),
+	)
 }

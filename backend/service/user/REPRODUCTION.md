@@ -19,6 +19,7 @@
 | USR-003 | 已完成 | 建立数据库迁移、显式事务边界与隔离集成测试 | `[B01] feat(storage): add reproducible schema and transaction foundation` |
 | B02 | 已完成 | 账户、验证码、可撤销登录会话与 HTTP 鉴权 | `[B02] feat(auth): complete account lifecycle and revocable sessions` |
 | B03 | 已完成 | 好友、单聊会话与可靠通知记录 | `[B03] feat(contacts): complete friend lifecycle and atomic direct sessions` |
+| B04 | 已完成 | 认证 WS、可靠单聊、序号游标和离线恢复 | `[B04] feat(messaging): add durable websocket chat and offline replay` |
 
 ## USR-001：建立最小骨架
 
@@ -203,3 +204,15 @@ MySQL 的主机端口 `3306` 可连接，但没有猜测或验证其账号密码
 - verify.ps1 -Integration 全量通过，覆盖十个 HTTP 路由、越权拒绝、晚失败批量回滚、并发唯一性、拉黑/解除、删除/重加、双向申请、过期续期和精确 ID 往返。
 - 测试身份增加到 7 个固定邮箱，均仅使用隔离测试库并清理；用户应用库无测试账号。使用受 _test 库名保护的清理工具，不修改其他项目数据。
 - 接口语义和事件边界见 backend/docs/CONTACTS.md。下一阶段是 WS 单聊、可靠持久化确认、历史游标与离线恢复。
+
+## B04：实时消息与离线恢复（2026-12-12）
+
+- 新增可启动 Realtime/Offline 服务，以及三个服务的统一构建、启动、健康验证和仅限本任务进程的停止脚本。
+- 原生 WS 使用 Bearer，浏览器通过受保护 HTTP 接口获取绑定会话的一次性 30 秒票据；校验 Origin，不信任用户 ID Header，不接受 URL Access Token。
+- WS 每连接只有一个写协程，有界发送队列、心跳和超时；在发送/推送前及空闲周期验证会话，刷新/退出/过期会关闭旧连接。
+- 消息、客户端幂等键、会话递增序号和 Outbox 同一事务提交后才返回 durable ACK；权限和登录凭据在事务内再次校验。重复请求返回同一消息，不重复入库。
+- 生成并实现 Offline 业务契约：非破坏性会话摘要、升序补消息、降序历史、显式且单调的已读游标。所有查询校验成员资格，采用序号游标，不再依赖时间戳或 Redis 七天边界。
+- 全量 verify.ps1 -Integration 通过，包含实际 WS/HTTP、并发消息、数据库约束注入失败回滚、相同时间分页、越权读取、票据重用、会话撤销和断线补消息。
+- 相关包 go vet 通过。Windows 竞态运行器启动错误后，改用只读挂载源码的 Linux Go 1.26.1 容器运行 go test -race ./integration，通过；最终 WebSocket 依赖为 v1.5.3。
+- 测试新增三个 chat 固定邮箱，完整测试身份数量达到 10 个，全部使用隔离测试库并清理；后续阶段复用这三个集成测试角色。
+- 协议与边界见 backend/docs/MESSAGING.md。当前交付单节点即时推送，数据库与 Outbox 保证恢复基础；跨节点 Kafka 投递仍由 B08 完成，不据此声称整体完成。

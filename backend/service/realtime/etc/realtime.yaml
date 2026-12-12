@@ -1,6 +1,11 @@
 Name: realtime
-Host: 0.0.0.0
+Host: 127.0.0.1
 Port: 8102
 WebSocketPort: 9101
 
-# TODO: add WebSocket, MySQL, Redis, etcd, Kafka, RPC, and logging configuration.
+DataSource: "${MYSQL_USER}:${MYSQL_PASSWORD}@tcp(${MYSQL_HOST}:${MYSQL_PORT})/${MYSQL_DATABASE}?charset=utf8mb4&parseTime=true&loc=UTC"
+OTPSecret: "${OTP_SECRET}"
+AutoMigrate: true
+AllowedOrigins:
+  - "http://127.0.0.1:5173"
+  - "http://localhost:5173"

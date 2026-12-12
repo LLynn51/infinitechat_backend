@@ -226,6 +226,22 @@ func TestIntegrationHTTPAccountsAndSMTP(t *testing.T) {
 	request(http.MethodGet, "/api/user/getUserInfo?userId=1", login.Token, nil, 403)
 	request(http.MethodGet, "/api/user/getUserInfo", login.RefreshToken, nil, 401)
 	request(http.MethodPost, "/api/user/profile", login.Token, map[string]any{"nickname": "Updated", "description": "profile", "gender": 1}, 200)
+	ticketData := request(http.MethodPost, "/api/user/ws/ticket", login.Token, nil, 200)
+	var ticket types.WsTicketResponse
+	if err := json.Unmarshal(ticketData, &ticket); err != nil || ticket.Ticket == "" || ticket.ExpiresIn != 30 {
+		t.Fatal("missing one-use browser ticket", err)
+	}
+	verified, err := service.Authenticate(ctx, login.Token)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ticketIdentity, err := service.ConsumeTicket(ctx, ticket.Ticket)
+	if err != nil || ticketIdentity.UserID != verified.UserID || ticketIdentity.SessionID != verified.SessionID {
+		t.Fatal("ticket did not bind the verified session", err)
+	}
+	if _, err := service.ConsumeTicket(ctx, ticket.Ticket); err == nil {
+		t.Fatal("HTTP-issued browser ticket reused")
+	}
 	// A second fixed identity exercises all contact routes. Only the account
 	// registration above needs SMTP; the peer uses the same tested bcrypt hash.
 	peerID, err := account.NewID()

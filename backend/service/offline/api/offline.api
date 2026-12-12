@@ -2,7 +2,110 @@ syntax = "v1"
 
 info (
 	title: "Offline API"
-	desc:  "Offline messages and system notifications"
+	desc:  "Durable messages, sequence cursors and read positions"
 )
 
-// TODO: define request/response types and service routes before goctl generation.
+type HealthResponse {
+	Service string `json:"service"`
+	Status  string `json:"status"`
+}
+
+type OfflineDataReq {
+	UserId   string `form:"userId,optional"`
+	PageNum  int32  `form:"pageNum,default=1"`
+	PageSize int32  `form:"pageSize,default=20"`
+}
+
+type OfflineMessageReq {
+	SessionId          string `json:"sessionId"`
+	AfterSeq           string `json:"afterSeq,optional"`
+	Limit              int32  `json:"limit,default=30"`
+	UnreadOfflineCount int32  `json:"unreadOfflineCount,optional"`
+}
+
+type HistoryMessageReq {
+	SessionId string `json:"sessionId"`
+	BeforeSeq string `json:"beforeSeq,optional"`
+	Limit     int32  `json:"limit,default=30"`
+}
+
+type MarkReadReq {
+	SessionId string `json:"sessionId"`
+	Seq       string `json:"seq"`
+}
+
+type MessageBody {
+	Content              string `json:"content"`
+	ReplyId              string `json:"replyId,omitempty"`
+	RedPacketId          string `json:"redPacketId,omitempty"`
+	RedPacketWrapperText string `json:"redPacketWrapperText,omitempty"`
+}
+
+type MessageVO {
+	MessageId       string      `json:"messageId"`
+	SessionId       string      `json:"sessionId"`
+	Seq             string      `json:"seq"`
+	SenderId        string      `json:"senderId"`
+	ReceiverId      string      `json:"receiverId,omitempty"`
+	SessionType     int         `json:"sessionType"`
+	Type            int         `json:"type"`
+	ClientMessageId string      `json:"clientMessageId"`
+	Body            MessageBody `json:"body"`
+	Nickname        string      `json:"nickname"`
+	Avatar          string      `json:"avatar"`
+	CreatedTime     string      `json:"createdTime"`
+}
+
+type MessagePage {
+	List       []MessageVO `json:"list"`
+	NextCursor string      `json:"nextCursor"`
+	HasMore    bool        `json:"hasMore"`
+}
+
+type SessionSummary {
+	SessionId   string     `json:"sessionId"`
+	SessionType int        `json:"sessionType"`
+	Name        string     `json:"name"`
+	Avatar      string     `json:"avatar"`
+	LastSeq     string     `json:"lastSeq"`
+	ReadSeq     string     `json:"readSeq"`
+	Count       int64      `json:"count"`
+	LastMessage *MessageVO `json:"lastMessage"`
+}
+
+type SummaryResponse {
+	List []SessionSummary `json:"list"`
+}
+
+type ActionResponse {
+	Success bool `json:"success"`
+}
+
+@server (
+	group:   health
+	timeout: 2s
+)
+service offline-api {
+	@handler health
+	get /healthz returns (HealthResponse)
+}
+
+@server (
+	prefix:     /api/offline
+	group:      offlinedata
+	middleware: Auth
+	timeout:    10s
+)
+service offline-api {
+	@handler offlineData
+	get /data (OfflineDataReq) returns (SummaryResponse)
+
+	@handler offlineMessage
+	post /messages (OfflineMessageReq) returns (MessagePage)
+
+	@handler historicalMessage
+	post /historical/messages (HistoryMessageReq) returns (MessagePage)
+
+	@handler markSessionRead
+	post /read (MarkReadReq) returns (ActionResponse)
+}
