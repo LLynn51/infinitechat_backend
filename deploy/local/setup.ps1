@@ -30,7 +30,7 @@ if ($existingContent -notmatch '(?m)^RPC_SECRET=') {
 $composeArgs = @('compose','--env-file',$envFile,'-f',(Join-Path $localRoot 'compose.yaml'))
 & docker @composeArgs config --quiet
 if ($LASTEXITCODE -ne 0) { throw 'Invalid Compose configuration' }
-$services = if ($CoreOnly) { @('mysql','redis','mailpit','etcd') } else { @() }
+$services = if ($CoreOnly) { @('mysql','redis','mailpit','etcd','minio') } else { @() }
 & docker @composeArgs up -d --wait --wait-timeout 180 @services
 if ($LASTEXITCODE -ne 0) { throw 'Dependency startup failed' }
 # All expansion happens inside the owned container; no credential is placed in

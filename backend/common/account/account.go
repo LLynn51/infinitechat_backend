@@ -55,10 +55,12 @@ type Config struct {
 	WSURL          string
 }
 type Service struct {
-	DB        *sql.DB
-	Config    Config
-	Sender    Sender
-	dummyHash []byte
+	DB     *sql.DB
+	Config Config
+	Sender Sender
+	// AfterRegister runs inside the account transaction, before issuing tokens.
+	AfterRegister func(context.Context, *sql.Tx, int64) error
+	dummyHash     []byte
 }
 
 func New(db *sql.DB, cfg Config, sender Sender) (*Service, error) {
@@ -339,6 +341,11 @@ func (s *Service) Register(ctx context.Context, raw, password, confirm, code, ni
 		}
 		if _, err := tx.ExecContext(ctx, "INSERT INTO user_balance(user_id,balance) VALUES(?,0)", id); err != nil {
 			return err
+		}
+		if s.AfterRegister != nil {
+			if err := s.AfterRegister(ctx, tx, id); err != nil {
+				return err
+			}
 		}
 		result, err = s.issue(ctx, tx, u)
 		return err

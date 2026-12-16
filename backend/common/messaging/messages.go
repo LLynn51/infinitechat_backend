@@ -7,7 +7,6 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"net/url"
 	"regexp"
 	"strconv"
 	"strings"
@@ -15,7 +14,7 @@ import (
 	"unicode/utf8"
 
 	"backend/common/account"
-	"backend/common/events"
+	"backend/common/media"
 	"backend/common/social"
 	"backend/common/storage"
 )
@@ -81,6 +80,7 @@ type Result struct {
 	Message    Message
 	Recipients []ID
 	Duplicate  bool
+	Replies    []Message
 }
 type Service struct {
 	DB     *sql.DB
@@ -99,12 +99,6 @@ func (s *Service) Send(ctx context.Context, actor int64, req Request) (Result, e
 	}
 	if req.Type < 0 || req.Type > 2 || req.Body.RedPacketID != "" || req.Body.RedPacketWrapperText != "" || len(req.Body.Content) > 16384 || !utf8.ValidString(req.Body.Content) || strings.TrimSpace(req.Body.Content) == "" {
 		return Result{}, account.Invalid
-	}
-	if req.Type == 1 {
-		u, err := url.Parse(req.Body.Content)
-		if err != nil || u.Scheme != "https" || u.Host == "" {
-			return Result{}, account.Invalid
-		}
 	}
 	if req.Type == 2 && utf8.RuneCountInString(req.Body.Content) > 64 {
 		return Result{}, account.Invalid
@@ -187,43 +181,32 @@ func (s *Service) Send(ctx context.Context, actor int64, req Request) (Result, e
 				return account.Forbidden
 			}
 		}
-		if _, err := tx.ExecContext(ctx, "INSERT INTO session_sequence(session_id,last_seq) VALUES(?,0) ON DUPLICATE KEY UPDATE session_id=VALUES(session_id)", req.SessionID); err != nil {
-			return err
+		if req.Type == 1 {
+			if err := media.ValidateReference(ctx, tx, actor, int64(req.SessionID), req.Body.Content); err != nil {
+				return err
+			}
 		}
-		var seq int64
-		if err := tx.QueryRowContext(ctx, "SELECT last_seq FROM session_sequence WHERE session_id=? FOR UPDATE", req.SessionID).Scan(&seq); err != nil {
-			return err
-		}
-		seq++
-		messageID, err := account.NewID()
+		m, err := appendTx(ctx, tx, actor, req, groupRole, fingerprint, recipients)
 		if err != nil {
-			return err
-		}
-		m := Message{MessageID: ID(messageID), SessionID: req.SessionID, Seq: ID(seq), SenderID: ID(actor), ReceiverID: req.ReceiverID, SessionType: req.SessionType, Type: req.Type, ClientMessageID: req.ClientMessageID, Body: req.Body, CreatedTime: time.Now().UTC().Truncate(time.Microsecond)}
-		m.Role = groupRole
-		if err := tx.QueryRowContext(ctx, "SELECT nickname,COALESCE(avatar,'') FROM user WHERE user_id=?", actor).Scan(&m.Nickname, &m.Avatar); err != nil {
-			return err
-		}
-		var reply any
-		if req.Body.ReplyID > 0 {
-			reply = int64(req.Body.ReplyID)
-		}
-		if _, err := tx.ExecContext(ctx, "INSERT INTO message(message_id,sender_id,session_id,type,content,reply_id,session_type,created_time,updated_time) VALUES(?,?,?,?,?,?,?,?,?)", messageID, actor, req.SessionID, req.Type, req.Body.Content, reply, req.SessionType, m.CreatedTime, m.CreatedTime); err != nil {
-			return err
-		}
-		body, err := json.Marshal(m)
-		if err != nil {
-			return err
-		}
-		if _, err := tx.ExecContext(ctx, "INSERT INTO message_index(message_id,session_id,seq,sender_id,client_message_id,fingerprint,body,created_at) VALUES(?,?,?,?,?,?,?,?)", messageID, req.SessionID, seq, actor, req.ClientMessageID, fingerprint, body, m.CreatedTime); err != nil {
-			return err
-		}
-		if _, err := tx.ExecContext(ctx, "UPDATE session_sequence SET last_seq=? WHERE session_id=?", seq, req.SessionID); err != nil {
 			return err
 		}
 		result = Result{Message: m, Recipients: recipients}
-		_, err = events.Record(ctx, tx, MessageTopic, strconv.FormatInt(int64(req.SessionID), 10), Event{m, result.Recipients})
-		return err
+		if req.SessionType == 0 {
+			var text string
+			err := tx.QueryRowContext(ctx, "SELECT help_text FROM system_bot WHERE user_id=? AND enabled=1", receiver).Scan(&text)
+			if err != nil && err != sql.ErrNoRows {
+				return err
+			}
+			if err == nil {
+				to := ID(actor)
+				reply, err := appendTx(ctx, tx, receiver, Request{SessionID: req.SessionID, ReceiverID: &to, ClientMessageID: "bot:" + strconv.FormatInt(int64(m.MessageID), 10), Body: Body{Content: text, ReplyID: m.MessageID}}, nil, "system", recipients)
+				if err != nil {
+					return err
+				}
+				result.Replies = append(result.Replies, reply)
+			}
+		}
+		return nil
 	})
 	return result, err
 }

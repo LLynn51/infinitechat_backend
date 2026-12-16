@@ -285,6 +285,32 @@ func (s *Service) addDirect(ctx context.Context, tx *sql.Tx, a, b int64) (int64,
 	}
 	return sid, nil
 }
+
+// OnboardTx connects a newly registered user to the configured system bot. The
+// account service owns the transaction; no partially registered relation escapes.
+func (s *Service) OnboardTx(ctx context.Context, tx *sql.Tx, actor, bot int64) (int64, error) {
+	if actor == bot {
+		return 0, account.Invalid
+	}
+	if err := LockUsers(ctx, tx, actor, bot); err != nil {
+		return 0, err
+	}
+	var enabled int
+	if err := tx.QueryRowContext(ctx, "SELECT enabled FROM system_bot WHERE user_id=?", bot).Scan(&enabled); err != nil {
+		return 0, err
+	}
+	if enabled != 1 {
+		return 0, account.Invalid
+	}
+	a, b, err := checkPair(ctx, tx, actor, bot)
+	if err != nil {
+		return 0, err
+	}
+	if a == 1 || b == 1 {
+		return 0, account.Forbidden
+	}
+	return s.addDirect(ctx, tx, actor, bot)
+}
 func (s *Service) activeDirect(ctx context.Context, executor storage.Executor, a, b int64) (int64, error) {
 	low, high := pair(a, b)
 	var sid int64

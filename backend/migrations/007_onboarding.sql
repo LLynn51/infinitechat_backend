@@ -1,0 +1,6 @@
+CREATE TABLE IF NOT EXISTS system_bot (
+    user_id BIGINT NOT NULL PRIMARY KEY,
+    greeting TEXT NOT NULL,
+    help_text TEXT NOT NULL,
+    enabled TINYINT NOT NULL DEFAULT 1
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;

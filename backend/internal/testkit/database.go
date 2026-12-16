@@ -59,6 +59,12 @@ func CleanUsers(ctx context.Context, db *sql.DB, accounts ...string) error {
 				}
 			}
 			for _, statement := range []string{"DELETE FROM event_outbox WHERE aggregate_key=CAST(? AS CHAR)", "DELETE FROM direct_session WHERE session_id=?", "DELETE FROM user_session WHERE session_id=?", "DELETE FROM session WHERE session_id=?"} {
+				if strings.HasPrefix(statement, "DELETE FROM event_outbox") {
+					if err := cleanEvents(ctx, db, sid); err != nil {
+						return err
+					}
+					continue
+				}
 				if _, err := db.ExecContext(ctx, statement, sid); err != nil {
 					return err
 				}
@@ -77,6 +83,17 @@ func CleanUsers(ctx context.Context, db *sql.DB, accounts ...string) error {
 			"DELETE FROM user WHERE user_id=?",
 		}
 		var ticketsExist int
+		for _, table := range []string{"media_upload", "wallet_operation", "system_bot"} {
+			var exists int
+			if err := db.QueryRowContext(ctx, "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name=?", table).Scan(&exists); err != nil {
+				return err
+			}
+			if exists != 0 {
+				if _, err := db.ExecContext(ctx, "DELETE FROM "+table+" WHERE user_id=?", id); err != nil {
+					return err
+				}
+			}
+		}
 		if err := db.QueryRowContext(ctx, "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='ws_ticket'").Scan(&ticketsExist); err != nil {
 			return err
 		}
@@ -95,6 +112,12 @@ func CleanUsers(ctx context.Context, db *sql.DB, accounts ...string) error {
 			}
 		}
 		for _, statement := range statements {
+			if strings.HasPrefix(statement, "DELETE FROM event_outbox") {
+				if err := cleanEvents(ctx, db, id); err != nil {
+					return err
+				}
+				continue
+			}
 			args := []any{id}
 			if strings.Count(statement, "?") == 2 {
 				args = append(args, id)
@@ -102,6 +125,35 @@ func CleanUsers(ctx context.Context, db *sql.DB, accounts ...string) error {
 			if _, err := db.ExecContext(ctx, statement, args...); err != nil {
 				return err
 			}
+		}
+	}
+	return nil
+}
+
+// Select fixture-owned primary keys before deleting. An unindexed predicate
+// DELETE can lock other packages' outbox rows and deadlock their transactions.
+func cleanEvents(ctx context.Context, db *sql.DB, aggregate int64) error {
+	rows, err := db.QueryContext(ctx, "SELECT event_id FROM event_outbox WHERE aggregate_key=CAST(? AS CHAR)", aggregate)
+	if err != nil {
+		return err
+	}
+	ids := []int64{}
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			rows.Close()
+			return err
+		}
+		ids = append(ids, id)
+	}
+	err = rows.Err()
+	rows.Close()
+	if err != nil {
+		return err
+	}
+	for _, id := range ids {
+		if _, err := db.ExecContext(ctx, "DELETE FROM event_outbox WHERE event_id=?", id); err != nil {
+			return err
 		}
 	}
 	return nil

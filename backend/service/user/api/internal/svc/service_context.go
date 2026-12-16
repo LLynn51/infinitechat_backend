@@ -9,8 +9,12 @@ import (
 	"time"
 
 	"backend/common/account"
+	"backend/common/media"
+	"backend/common/messaging"
+	"backend/common/onboarding"
 	"backend/common/social"
 	"backend/common/storage"
+	"backend/common/wallet"
 	"backend/migrations"
 	"backend/service/user/api/internal/config"
 	"backend/service/user/api/internal/middleware"
@@ -22,6 +26,8 @@ type ServiceContext struct {
 	DB      *sql.DB
 	Account *account.Service
 	Social  *social.Service
+	Media   *media.Service
+	Wallet  *wallet.Service
 	Auth    rest.Middleware
 }
 
@@ -49,6 +55,26 @@ func NewServiceContext(c config.Config) *ServiceContext {
 		result.DB = db
 		result.Account = service
 		result.Social = &social.Service{DB: db}
+		result.Wallet = &wallet.Service{DB: db}
+		onboard := &onboarding.Service{DB: db, Social: result.Social, Config: onboarding.Config{BotID: a.OnboardingBotID, Name: a.BotName, Greeting: a.BotGreeting, Help: a.BotHelp, InitialBalanceFen: a.InitialBalanceFen}}
+		if err := onboard.Ensure(ctx); err != nil {
+			db.Close()
+			panic(err)
+		}
+		service.AfterRegister = onboard.AfterRegister
+		if c.Minio.Endpoint != "" {
+			m, err := media.New(ctx, db, media.Config{Endpoint: c.Minio.Endpoint, AccessKey: c.Minio.AccessKey, SecretKey: c.Minio.SecretKey, Bucket: c.Minio.Bucket, BaseURL: c.Minio.BaseURL})
+			if err != nil {
+				db.Close()
+				panic(err)
+			}
+			messages := &messaging.Service{DB: db, Social: result.Social}
+			m.Access = func(ctx context.Context, actor, sid int64) error {
+				_, _, err := messages.CanRead(ctx, db, actor, sid)
+				return err
+			}
+			result.Media = m
+		}
 	}
 	result.Auth = middleware.NewAuthMiddleware(result.Account).Handle
 	return result

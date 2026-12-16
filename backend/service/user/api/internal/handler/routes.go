@@ -10,6 +10,7 @@ import (
 	contact "backend/service/user/api/internal/handler/contact"
 	group "backend/service/user/api/internal/handler/group"
 	health "backend/service/user/api/internal/handler/health"
+	media "backend/service/user/api/internal/handler/media"
 	user "backend/service/user/api/internal/handler/user"
 	"backend/service/user/api/internal/svc"
 
@@ -151,6 +152,58 @@ func RegisterHandlers(server *rest.Server, serverCtx *svc.ServiceContext) {
 			},
 		},
 		rest.WithTimeout(2000*time.Millisecond),
+	)
+
+	server.AddRoutes(
+		[]rest.Route{
+			{
+				Method:  http.MethodGet,
+				Path:    "/:uploadId",
+				Handler: media.DownloadMediaHandler(serverCtx),
+			},
+		},
+		rest.WithPrefix("/api/media"),
+		rest.WithTimeout(30000*time.Millisecond),
+	)
+
+	server.AddRoutes(
+		rest.WithMiddlewares(
+			[]rest.Middleware{serverCtx.Auth},
+			[]rest.Route{
+				{
+					Method:  http.MethodGet,
+					Path:    "/balance/:userId",
+					Handler: user.BalanceHandler(serverCtx),
+				},
+				{
+					Method:  http.MethodGet,
+					Path:    "/balanceDetail/:userId",
+					Handler: user.BalanceDetailHandler(serverCtx),
+				},
+				{
+					Method:  http.MethodGet,
+					Path:    "/downloadUrl",
+					Handler: user.DownloadUrlHandler(serverCtx),
+				},
+				{
+					Method:  http.MethodPost,
+					Path:    "/update/avatar",
+					Handler: user.UpdateAvatarHandler(serverCtx),
+				},
+				{
+					Method:  http.MethodPost,
+					Path:    "/upload/complete",
+					Handler: user.CompleteUploadHandler(serverCtx),
+				},
+				{
+					Method:  http.MethodGet,
+					Path:    "/uploadUrl",
+					Handler: user.UploadUrlHandler(serverCtx),
+				},
+			}...,
+		),
+		rest.WithPrefix("/api/user"),
+		rest.WithTimeout(30000*time.Millisecond),
 	)
 
 	server.AddRoutes(

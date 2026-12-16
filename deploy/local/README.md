@@ -16,7 +16,7 @@ From the repository root, run:
 Setup creates the ignored `.env` once, with random credentials. Default generated
 ports are MySQL `13306`, Redis `16379`, etcd `12379`, Kafka `19092`, and MinIO
 `19000/19001`, so the existing pilot stack can continue running. `-CoreOnly`
-starts MySQL, Redis, Mailpit and etcd; omit it when the later stages need all dependencies.
+starts MySQL, Redis, Mailpit, etcd and MinIO; omit it to also start Kafka.
 Existing `.env` values and persistent volumes are preserved.
 
 The application database and the separate `infinitechat_test` and
@@ -35,9 +35,16 @@ alterations require a separately reviewed migration strategy.
 
 The core stack also includes Mailpit on SMTP `11025` and inbox UI `18025`.
 `run-user.ps1` starts the current user API. See `backend/docs/AUTH.md` for account
-flows and production SMTP/SMS configuration. Integration verification uses three
+flows and production SMTP/SMS configuration. Integration verification uses ten
 fixed test identities, removes their database rows and captured mail, and keeps
 migration-history mutation tests in their own separate schema.
+
+MinIO is built from pinned upstream source in `minio/Dockerfile`; the initial
+build needs network access and takes longer than a normal image pull. The image
+runs as a non-root user. See `backend/docs/MEDIA_WALLET.md` for bounded POST
+uploads, private chat media, lifecycle policy permissions, wallet queries and
+registration guidance. Integration media uses the separate `infinitechat-test`
+bucket and removes only its fixture-owned object prefixes.
 
 `start-backend.ps1` builds and starts User API (8104), authenticated User RPC
 (8105), Offline API (8101), and Realtime (8102, WS 9101), recording only task-owned

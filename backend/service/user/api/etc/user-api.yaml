@@ -5,6 +5,8 @@ DevServer:
     Enabled: false
 
 Account:
+    OnboardingBotID: 123
+    InitialBalanceFen: 100000
     OTPSecret: "${OTP_SECRET}"
     AccessMinutes: 15
     RefreshDays: 7
@@ -62,6 +64,7 @@ Kafka:
 # default-style credentials are intentionally not copied. Fill all MINIO_*
 # values locally before object storage is initialized in a later stage.
 Minio:
+    BaseURL: "http://127.0.0.1:8104"
     Endpoint: "${MINIO_ENDPOINT}"
     AccessKey: "${MINIO_ACCESS_KEY}"
     SecretKey: "${MINIO_SECRET_KEY}"

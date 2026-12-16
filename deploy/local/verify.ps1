@@ -9,7 +9,8 @@ if ($Integration) {
     $env:MYSQL_TEST_DSN = $mysqlBuilder -f $env:MYSQL_USER,$env:MYSQL_PASSWORD,$env:MYSQL_HOST,$env:MYSQL_PORT,'infinitechat_test'
     $env:MYSQL_MIGRATIONS_TEST_DSN = $mysqlBuilder -f $env:MYSQL_USER,$env:MYSQL_PASSWORD,$env:MYSQL_HOST,$env:MYSQL_PORT,'infinitechat_migrations_test'
     $env:MAILPIT_TEST_URL = 'http://127.0.0.1:18025'
-} else { Remove-Item Env:MYSQL_TEST_DSN,Env:MYSQL_MIGRATIONS_TEST_DSN,Env:MAILPIT_TEST_URL -ErrorAction SilentlyContinue }
+    $env:MINIO_TEST_ENDPOINT = $env:MINIO_ENDPOINT
+} else { Remove-Item Env:MYSQL_TEST_DSN,Env:MYSQL_MIGRATIONS_TEST_DSN,Env:MAILPIT_TEST_URL,Env:MINIO_TEST_ENDPOINT -ErrorAction SilentlyContinue }
 Push-Location (Join-Path $PSScriptRoot '../../backend')
 try {
     & go test -count=1 -timeout=120s ./...

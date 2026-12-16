@@ -204,6 +204,9 @@ func (c *client) readLoop() {
 			c.enqueue(Frame{Event: "ack", Ack: &Ack{MessageID: m.MessageID, SessionID: m.SessionID, Seq: m.Seq, ClientMessageID: m.ClientMessageID, Durable: true, Duplicate: result.Duplicate}})
 			if !result.Duplicate {
 				c.hub.Publish(result.Message, result.Recipients)
+				for _, reply := range result.Replies {
+					c.hub.Publish(reply, result.Recipients)
+				}
 			}
 		} else {
 			c.failure(req.ClientMessageID, err)

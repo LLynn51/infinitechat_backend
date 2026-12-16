@@ -29,22 +29,28 @@ type Config struct {
 		AccessKey string
 		SecretKey string
 		Bucket    string
+		BaseURL   string `json:",default=http://127.0.0.1:8104"`
 	}
 }
 
 type AccountConfig struct {
-	OTPSecret      string `json:",optional"`
-	AccessMinutes  int    `json:",default=15"`
-	RefreshDays    int    `json:",default=7"`
-	BcryptCost     int    `json:",default=12"`
-	WSURL          string `json:",optional"`
-	AutoMigrate    bool   `json:",default=false"`
-	SMTPHost       string `json:",optional"`
-	SMTPPort       int    `json:",default=587"`
-	SMTPUser       string `json:",optional"`
-	SMTPPassword   string `json:",optional"`
-	SMTPFrom       string `json:",optional"`
-	SMTPRequireTLS bool   `json:",default=true"`
-	SMSURL         string `json:",optional"`
-	SMSKey         string `json:",optional"`
+	OnboardingBotID   int64  `json:",default=0"`
+	BotName           string `json:",optional"`
+	BotGreeting       string `json:",optional"`
+	BotHelp           string `json:",optional"`
+	InitialBalanceFen int64  `json:",default=0"`
+	OTPSecret         string `json:",optional"`
+	AccessMinutes     int    `json:",default=15"`
+	RefreshDays       int    `json:",default=7"`
+	BcryptCost        int    `json:",default=12"`
+	WSURL             string `json:",optional"`
+	AutoMigrate       bool   `json:",default=false"`
+	SMTPHost          string `json:",optional"`
+	SMTPPort          int    `json:",default=587"`
+	SMTPUser          string `json:",optional"`
+	SMTPPassword      string `json:",optional"`
+	SMTPFrom          string `json:",optional"`
+	SMTPRequireTLS    bool   `json:",default=true"`
+	SMSURL            string `json:",optional"`
+	SMSKey            string `json:",optional"`
 }

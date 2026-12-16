@@ -17,6 +17,51 @@ type ApplicationPage struct {
 	HasPrevious bool                  `json:"hasPrevious"`
 }
 
+type BalanceDetailReq struct {
+	UserId   string `path:"userId"`
+	PageNum  int    `form:"pageNum,default=1"`
+	PageSize int    `form:"pageSize,default=20"`
+}
+
+type BalanceEntry struct {
+	BalanceLogId string `json:"balanceLogId"`
+	AmountFen    string `json:"amountFen"`
+	Amount       string `json:"amount"`
+	Type         int    `json:"type"`
+	RelatedId    string `json:"relatedId"`
+	CreatedTime  string `json:"createdTime"`
+}
+
+type BalancePage struct {
+	List        []BalanceEntry `json:"list"`
+	Total       int64          `json:"total"`
+	PageNum     int64          `json:"pageNum"`
+	PageSize    int64          `json:"pageSize"`
+	Pages       int64          `json:"pages"`
+	HasNext     bool           `json:"hasNext"`
+	HasPrevious bool           `json:"hasPrevious"`
+}
+
+type BalanceReq struct {
+	UserId string `path:"userId"`
+}
+
+type BalanceResponse struct {
+	BalanceFen string `json:"balanceFen"`
+	Balance    string `json:"balance"`
+}
+
+type CompleteUploadReq struct {
+	UploadId string `json:"uploadId"`
+}
+
+type CompletedUploadResponse struct {
+	UploadId    string `json:"uploadId"`
+	DownloadUrl string `json:"downloadUrl"`
+	ContentType string `json:"contentType"`
+	Size        int64  `json:"size"`
+}
+
 type ContactActorReq struct {
 	UserId string `path:"userId"`
 }
@@ -35,6 +80,14 @@ type CreateGroupRequest struct {
 type DirectSessionVO struct {
 	SessionId string `json:"sessionId"`
 	FriendId  string `json:"friendId"`
+}
+
+type DownloadReq struct {
+	UploadId string `form:"uploadId"`
+}
+
+type DownloadResponse struct {
+	DownloadUrl string `json:"downloadUrl"`
 }
 
 type FriendActionReq struct {
@@ -198,6 +251,10 @@ type LoginResponse struct {
 	WsServerUri  string `json:"wsServerUri"`
 }
 
+type MediaReq struct {
+	UploadId string `path:"uploadId"`
+}
+
 type ModifyFriendApplicationStatusReq struct {
 	UserId         string   `path:"userId"`
 	Status         string   `path:"status"`
@@ -243,10 +300,33 @@ type TransferGroupReq struct {
 	NewOwnerId string `json:"newOwnerId"`
 }
 
+type UpdateAvatarReq struct {
+	UserId   string `json:"userId,optional"`
+	UploadId string `json:"uploadId,optional"`
+	Uri      string `json:"uri,optional"`
+}
+
 type UpdateProfileRequest struct {
 	Nickname    string `json:"nickname"`
 	Description string `json:"description,optional"`
 	Gender      int64  `json:"gender"`
+}
+
+type UploadGrantReq struct {
+	FileName  string `form:"fileName"`
+	Mime      string `form:"mime,default=image/png"`
+	Purpose   string `form:"purpose,default=avatar"`
+	SessionId string `form:"sessionId,optional"`
+	Size      int64  `form:"size,optional"`
+}
+
+type UploadGrantResponse struct {
+	UploadId     string            `json:"uploadId"`
+	UploadUrl    string            `json:"uploadUrl"`
+	UploadMethod string            `json:"uploadMethod"`
+	UploadFields map[string]string `json:"uploadFields"`
+	DownloadUrl  string            `json:"downloadUrl"`
+	ExpiresIn    int64             `json:"expiresIn"`
 }
 
 type UserGroupPage struct {
