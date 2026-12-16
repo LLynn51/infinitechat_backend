@@ -2,7 +2,137 @@ syntax = "v1"
 
 info (
 	title: "Red Packet API"
-	desc:  "Create, claim, inspect, and refund red packets"
+	desc:  "Atomic integer-fen escrow, claims, expiry refunds and queries"
 )
 
-// TODO: define request/response types and service routes before goctl generation.
+type HealthResponse {
+	Service string `json:"service"`
+	Status  string `json:"status"`
+}
+
+type RedPacketSendRequestBody {
+	RedPacketType        int    `json:"redPacketType"`
+	TotalAmount          string `json:"totalAmount"`
+	TotalCount           int    `json:"totalCount"`
+	RedPacketWrapperText string `json:"redPacketWrapperText,optional"`
+}
+
+type RedPacketSendRequest {
+	SenderId        string                   `json:"senderId,optional"`
+	SessionId       string                   `json:"sessionId"`
+	SessionType     int                      `json:"sessionType"`
+	ReceiverId      string                   `json:"receiverId,optional"`
+	Type            int                      `json:"type,optional"`
+	ClientMessageId string                   `json:"clientMessageId"`
+	Body            RedPacketSendRequestBody `json:"body"`
+}
+
+type RedPacketSendVO {
+	RedPacketId string `json:"redPacketId"`
+	MessageId   string `json:"messageId"`
+	Seq         string `json:"seq"`
+	Durable     bool   `json:"durable"`
+	Duplicate   bool   `json:"duplicate"`
+}
+
+type RedPacketReceiveRequest {
+	UserId      string `json:"userId,optional"`
+	RedPacketId string `json:"redPacketId"`
+}
+
+type ReceiveResultVO {
+	Status    int    `json:"status"`
+	Message   string `json:"message"`
+	Success   bool   `json:"success"`
+	Duplicate bool   `json:"duplicate"`
+	Amount    string `json:"amount"`
+	AmountFen string `json:"amountFen"`
+}
+
+type RedPacketDetailRequest {
+	RedPacketId string `form:"redPacketId"`
+	PageNum     int    `form:"pageNum,default=1"`
+	PageSize    int    `form:"pageSize,default=10"`
+}
+
+type RedPacketBasicRequest {
+	RedPacketId string `form:"redPacketId"`
+}
+
+type RedPacketReceiveVO {
+	ReceiverId       string `json:"receiverId"`
+	ReceiverNickname string `json:"receiverNickname"`
+	ReceiverAvatar   string `json:"receiverAvatar"`
+	Amount           string `json:"amount"`
+	AmountFen        string `json:"amountFen"`
+	ReceivedAt       string `json:"receivedAt"`
+}
+
+type RedPacketBasicVO {
+	RedPacketId        string `json:"redPacketId"`
+	RedPacketType      int    `json:"redPacketType"`
+	TotalAmount        string `json:"totalAmount"`
+	TotalAmountFen     string `json:"totalAmountFen"`
+	TotalCount         int    `json:"totalCount"`
+	ReceivedCount      int    `json:"receivedCount"`
+	ReceivedAmount     string `json:"receivedAmount"`
+	ReceivedAmountFen  string `json:"receivedAmountFen"`
+	RemainingAmountFen string `json:"remainingAmountFen"`
+	RefundedAmountFen  string `json:"refundedAmountFen"`
+	Status             int    `json:"status"`
+	CreatedTime        string `json:"createdTime"`
+	ExpiresAt          string `json:"expiresAt"`
+}
+
+type RedPacketDetailVO {
+	RedPacketId          string               `json:"redPacketId"`
+	RedPacketType        int                  `json:"redPacketType"`
+	TotalAmount          string               `json:"totalAmount"`
+	TotalAmountFen       string               `json:"totalAmountFen"`
+	TotalCount           int                  `json:"totalCount"`
+	ReceivedCount        int                  `json:"receivedCount"`
+	ReceivedAmount       string               `json:"receivedAmount"`
+	ReceivedAmountFen    string               `json:"receivedAmountFen"`
+	RemainingAmountFen   string               `json:"remainingAmountFen"`
+	RefundedAmountFen    string               `json:"refundedAmountFen"`
+	Status               int                  `json:"status"`
+	CreatedTime          string               `json:"createdTime"`
+	ExpiresAt            string               `json:"expiresAt"`
+	SenderId             string               `json:"senderId"`
+	SenderNickname       string               `json:"senderNickname"`
+	SenderAvatar         string               `json:"senderAvatar"`
+	SessionId            string               `json:"sessionId"`
+	SessionType          int                  `json:"sessionType"`
+	RedPacketWrapperText string               `json:"redPacketWrapperText"`
+	ReceiveRecords       []RedPacketReceiveVO `json:"receiveRecords"`
+	PageNum              int                  `json:"pageNum"`
+	PageSize             int                  `json:"pageSize"`
+	HasNext              bool                 `json:"hasNext"`
+}
+
+@server (
+	group: health
+)
+service redpacket-api {
+	@handler health
+	get /healthz returns (HealthResponse)
+}
+
+@server (
+	prefix:     /api/chat/redPacket
+	middleware: Auth
+	timeout:    30s
+)
+service redpacket-api {
+	@handler sendRedPacket
+	post /send (RedPacketSendRequest) returns (RedPacketSendVO)
+
+	@handler receiveRedPacket
+	post /receive (RedPacketReceiveRequest) returns (ReceiveResultVO)
+
+	@handler getRedPacketDetail
+	get / (RedPacketDetailRequest) returns (RedPacketDetailVO)
+
+	@handler getRedPacketBasicInfo
+	get /basic (RedPacketBasicRequest) returns (RedPacketBasicVO)
+}

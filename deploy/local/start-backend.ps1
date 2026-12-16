@@ -10,6 +10,7 @@ $definitions=@(
     @{name='user-api';package='./service/user/api';config='service/user/api/etc/user-api.yaml';port=8104},
     @{name='user-rpc';package='./service/user/rpc';config='service/user/rpc/etc/user.yaml';port=8105},
     @{name='offline';package='./service/offline/api';config='service/offline/api/etc/offline-api.yaml';port=8101},
+    @{name='redpacket';package='./service/redpacket/api';config='service/redpacket/api/etc/redpacket-api.yaml';port=8103},
     @{name='realtime';package='./service/realtime';config='service/realtime/etc/realtime.yaml';port=8102}
 )
 Push-Location (Join-Path $taskRoot 'backend')

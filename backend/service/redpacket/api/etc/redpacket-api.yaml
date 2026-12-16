@@ -1,5 +1,17 @@
 Name: redpacket-api
-Host: 0.0.0.0
+Host: 127.0.0.1
 Port: 8103
 
-# TODO: add MySQL, Redis, etcd, Kafka, and logging configuration.
+DevServer:
+    Enabled: false
+Middlewares:
+    Log: false
+DataSource: "${MYSQL_USER}:${MYSQL_PASSWORD}@tcp(${MYSQL_HOST}:${MYSQL_PORT})/${MYSQL_DATABASE}?charset=utf8mb4&parseTime=true&loc=UTC"
+OTPSecret: "${OTP_SECRET}"
+AutoMigrate: true
+PacketTTLSeconds: 86400
+ExpiryIntervalSeconds: 1
+Log:
+    Mode: console
+    Stat: false
+    Level: info

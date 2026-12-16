@@ -52,7 +52,7 @@ func newFixture(t *testing.T) *fixture {
 		for _, name := range names {
 			var id int64
 			if err := db.QueryRow("SELECT user_id FROM user WHERE email=?", name).Scan(&id); err == nil {
-				for _, key := range []string{"message:" + strconv.FormatInt(id, 10), "ws-connect:" + strconv.FormatInt(id, 10), "group-create:" + strconv.FormatInt(id, 10), "password:" + name, "otp:" + name} {
+				for _, key := range []string{"message:" + strconv.FormatInt(id, 10), "ws-connect:" + strconv.FormatInt(id, 10), "group-create:" + strconv.FormatInt(id, 10), "packet-send:" + strconv.FormatInt(id, 10), "packet-claim:" + strconv.FormatInt(id, 10), "password:" + name, "otp:" + name} {
 					sum := sha256.Sum256([]byte(key))
 					db.Exec("DELETE FROM auth_rate_limit WHERE limit_key=LOWER(HEX(?))", sum[:])
 				}

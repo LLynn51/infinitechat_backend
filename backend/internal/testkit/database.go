@@ -44,6 +44,15 @@ func CleanUsers(ctx context.Context, db *sql.DB, accounts ...string) error {
 			return err
 		}
 		for _, sid := range sessions {
+			var packetTables int
+			if err := db.QueryRowContext(ctx, "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='packet_state'").Scan(&packetTables); err != nil {
+				return err
+			}
+			if packetTables != 0 {
+				if err := cleanPackets(ctx, db, sid); err != nil {
+					return err
+				}
+			}
 			// Messages are owned by their conversation; removing fixture users
 			// must not leave sequence, replay or unread rows for later runs.
 			for _, statement := range []string{"DELETE FROM message_index WHERE session_id=?", "DELETE FROM message WHERE session_id=?", "DELETE FROM session_read_state WHERE session_id=?", "DELETE FROM session_sequence WHERE session_id=?"} {
@@ -123,6 +132,35 @@ func CleanUsers(ctx context.Context, db *sql.DB, accounts ...string) error {
 				args = append(args, id)
 			}
 			if _, err := db.ExecContext(ctx, statement, args...); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+func cleanPackets(ctx context.Context, db *sql.DB, sid int64) error {
+	rows, err := db.QueryContext(ctx, "SELECT red_packet_id FROM red_packet WHERE session_id=?", sid)
+	if err != nil {
+		return err
+	}
+	ids := []int64{}
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			rows.Close()
+			return err
+		}
+		ids = append(ids, id)
+	}
+	err = rows.Err()
+	rows.Close()
+	if err != nil {
+		return err
+	}
+	for _, id := range ids {
+		for _, statement := range []string{"DELETE FROM packet_retry WHERE packet_id=?", "DELETE FROM packet_share WHERE packet_id=?", "DELETE FROM packet_eligible WHERE packet_id=?", "DELETE FROM packet_request WHERE packet_id=?", "DELETE FROM packet_state WHERE packet_id=?", "DELETE FROM red_packet_receive WHERE red_packet_id=?", "DELETE FROM red_packet WHERE red_packet_id=?"} {
+			if _, err := db.ExecContext(ctx, statement, id); err != nil {
 				return err
 			}
 		}
