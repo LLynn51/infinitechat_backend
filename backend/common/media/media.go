@@ -28,10 +28,11 @@ import (
 
 var NotFound = &account.Error{Status: 404, Message: "文件不存在或尚未完成上传"}
 
-type Config struct{ Endpoint, AccessKey, SecretKey, Bucket, BaseURL string }
+type Config struct{ Endpoint, PublicEndpoint, Region, AccessKey, SecretKey, Bucket, BaseURL string }
 type Service struct {
 	DB     *sql.DB
 	Client *minio.Client
+	Signer *minio.Client
 	Config Config
 	Access func(context.Context, int64, int64) error
 	slots  chan struct{}
@@ -77,7 +78,22 @@ func New(ctx context.Context, db *sql.DB, c Config) (*Service, error) {
 			return nil, fmt.Errorf("media base URL requires HTTPS outside loopback")
 		}
 	}
-	client, err := minio.New(u.Host, &minio.Options{Secure: u.Scheme == "https", Creds: credentials.NewStaticV4(c.AccessKey, c.SecretKey, "")})
+	if c.Region == "" {
+		c.Region = "us-east-1"
+	}
+	client, err := minio.New(u.Host, &minio.Options{Secure: u.Scheme == "https", Region: c.Region, Creds: credentials.NewStaticV4(c.AccessKey, c.SecretKey, "")})
+	if err != nil {
+		return nil, err
+	}
+	public := c.PublicEndpoint
+	if public == "" {
+		public = c.Endpoint
+	}
+	publicURL, err := url.Parse(public)
+	if err != nil || publicURL.Host == "" || publicURL.User != nil || publicURL.RawQuery != "" || publicURL.Fragment != "" || (publicURL.Path != "" && publicURL.Path != "/") || (publicURL.Scheme != "http" && publicURL.Scheme != "https") {
+		return nil, fmt.Errorf("invalid public object storage endpoint")
+	}
+	signer, err := minio.New(publicURL.Host, &minio.Options{Secure: publicURL.Scheme == "https", Region: c.Region, Creds: credentials.NewStaticV4(c.AccessKey, c.SecretKey, "")})
 	if err != nil {
 		return nil, err
 	}
@@ -116,7 +132,7 @@ func New(ctx context.Context, db *sql.DB, c Config) (*Service, error) {
 			return nil, err
 		}
 	}
-	return &Service{DB: db, Client: client, Config: c, slots: make(chan struct{}, 2)}, nil
+	return &Service{DB: db, Client: client, Signer: signer, Config: c, slots: make(chan struct{}, 2)}, nil
 }
 func (s *Service) record(ctx context.Context, id int64) (Upload, error) {
 	var u Upload
@@ -171,7 +187,7 @@ func (s *Service) Issue(ctx context.Context, owner int64, purpose, mime, fileNam
 	if err := policy.SetContentLengthRange(1, maxBytes); err != nil {
 		return Grant{}, err
 	}
-	endpoint, fields, err := s.Client.PresignedPostPolicy(ctx, policy)
+	endpoint, fields, err := s.Signer.PresignedPostPolicy(ctx, policy)
 	if err != nil {
 		return Grant{}, err
 	}
@@ -363,7 +379,7 @@ func (s *Service) DownloadURL(ctx context.Context, actor, id int64) (string, err
 	if err != nil {
 		return "", err
 	}
-	signed, err := s.Client.PresignedGetObject(ctx, s.Config.Bucket, u.FinalKey, time.Minute, url.Values{"response-content-type": []string{u.MIME}})
+	signed, err := s.Signer.PresignedGetObject(ctx, s.Config.Bucket, u.FinalKey, time.Minute, url.Values{"response-content-type": []string{u.MIME}})
 	if err != nil {
 		return "", err
 	}

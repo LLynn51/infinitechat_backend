@@ -4,6 +4,7 @@ import (
 	"backend/common/app"
 	registry "backend/common/etcd"
 	"backend/common/gateway"
+	"backend/common/runtimeconfig"
 	"backend/service/gateway/internal/config"
 	"context"
 	"flag"
@@ -18,6 +19,7 @@ import (
 )
 
 func main() {
+	runtimeconfig.MustLoadSecrets()
 	file := flag.String("f", "etc/gateway.yaml", "configuration file")
 	flag.Parse()
 	var c config.Config
@@ -45,6 +47,9 @@ func main() {
 	}
 	defer resolver.Close()
 	handler := gateway.New(backend.Accounts, resolver, c.AllowedOrigins, c.ProxySecret)
+	if err := handler.SetTrustedProxies(c.TrustedProxyCIDRs); err != nil {
+		log.Fatal(err)
+	}
 	defer handler.Close()
 	server := &http.Server{Addr: fmt.Sprintf("%s:%d", c.Host, c.Port), Handler: handler, ReadHeaderTimeout: 5 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 32 << 10}
 	done := make(chan error, 1)

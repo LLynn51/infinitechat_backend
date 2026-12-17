@@ -1,6 +1,7 @@
 package main
 
 import (
+	"backend/common/runtimeconfig"
 	"context"
 	"encoding/json"
 	"flag"
@@ -15,12 +16,14 @@ import (
 	"backend/common/app"
 	registry "backend/common/etcd"
 	"backend/common/kafka"
+	"backend/common/observability"
 	"backend/common/realtime"
 	"backend/service/realtime/internal/config"
 	"github.com/zeromicro/go-zero/core/conf"
 )
 
 func main() {
+	runtimeconfig.MustLoadSecrets()
 	file := flag.String("f", "etc/realtime.yaml", "configuration file")
 	flag.Parse()
 	var c config.Config
@@ -64,6 +67,7 @@ func main() {
 	}
 	defer registration.Close()
 	health := http.NewServeMux()
+	health.HandleFunc("GET /metrics", observability.Metrics(backend.DB, hub.Online))
 	health.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
 		json.NewEncoder(w).Encode(map[string]any{"service": c.Name, "status": "ok", "online": hub.Online()})
 	})

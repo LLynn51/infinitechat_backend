@@ -23,8 +23,11 @@ type DeliveryConfig struct {
 	SMTPPassword   string
 	SMTPFrom       string
 	SMTPRequireTLS bool
-	SMSURL         string
-	SMSKey         string
+	// SMTPInsecureLocal permits an unauthenticated development sink on a private
+	// container network. Production relays must keep SMTPRequireTLS enabled.
+	SMTPInsecureLocal bool
+	SMSURL            string
+	SMSKey            string
 }
 type Delivery struct {
 	Config DeliveryConfig
@@ -82,7 +85,7 @@ func (d *Delivery) email(ctx context.Context, to, purpose, code string) error {
 	if strings.ContainsAny(c.SMTPFrom, "\r\n") {
 		return errors.New("invalid SMTP sender")
 	}
-	if !c.SMTPRequireTLS && !isLoopback(c.SMTPHost) {
+	if !c.SMTPRequireTLS && !isLoopback(c.SMTPHost) && (!c.SMTPInsecureLocal || c.SMTPUser != "" || c.SMTPPassword != "") {
 		return errors.New("remote SMTP requires TLS")
 	}
 	port := c.SMTPPort

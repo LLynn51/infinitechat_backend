@@ -44,3 +44,5 @@ if ($LASTEXITCODE -ne 0) { throw 'Test schema initialization failed' }
 & docker exec infinitechat-mysql sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysql -uroot -e "CREATE DATABASE IF NOT EXISTS infinitechat_migrations_test CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci; GRANT ALL ON infinitechat_migrations_test.* TO ''$MYSQL_USER''@''%'';"'
 if ($LASTEXITCODE -ne 0) { throw 'Migration test schema initialization failed' }
 Write-Host 'Dependencies ready; test schema initialized.'
+& docker exec infinitechat-mysql sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysql -uroot -e "CREATE DATABASE IF NOT EXISTS infinitechat_acceptance_test CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci; CREATE DATABASE IF NOT EXISTS infinitechat_restore_test CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci; GRANT ALL ON infinitechat_acceptance_test.* TO ''$MYSQL_USER''@''%''; GRANT ALL ON infinitechat_restore_test.* TO ''$MYSQL_USER''@''%'';"'
+if ($LASTEXITCODE -ne 0) { throw 'Acceptance/restore schema initialization failed' }

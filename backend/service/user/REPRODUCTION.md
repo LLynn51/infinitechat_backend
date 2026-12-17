@@ -21,6 +21,10 @@
 | B03 | 已完成 | 好友、单聊会话与可靠通知记录 | `[B03] feat(contacts): complete friend lifecycle and atomic direct sessions` |
 | B04 | 已完成 | 认证 WS、可靠单聊、序号游标和离线恢复 | `[B04] feat(messaging): add durable websocket chat and offline replay` |
 | B05 | 已完成 | 群生命周期、群消息、系统通知和认证 User RPC | `[B05] feat(groups): complete group lifecycle notifications and user rpc` |
+| B06 | 已完成 | 私有媒体、钱包和原子注册引导 | `[B06] feat(media): complete private uploads wallet and registration guidance` |
+| B07 | 已完成 | 红包资金、幂等领取、自动退款和只读对账 | `[B07] feat(redpacket): add atomic claims refunds and reconciliation` |
+| B08 | 已完成 | Gateway/etcd/Kafka 跨节点可靠事件 | `[B08] feat(distributed): connect gateway discovery and reliable Kafka delivery` |
+| B09 | 已完成 | 容器部署、维护工具和完整逐项验收 | `[B09] feat(deploy): finish container operations and backend acceptance` |
 
 ## USR-001：建立最小骨架
 
@@ -269,3 +273,16 @@ MySQL 的主机端口 `3306` 可连接，但没有猜测或验证其账号密码
 - 真实 MySQL/Kafka/etcd 测试覆盖发布失败/顺序/领导互斥、双节点 Gateway WS、通知及 HTTP 红包推送、重复去重、坏 JSON/篡改死信、真实生产者连接失败后的补投递、消费组重启恢复、节点撤销重连、lease 丢失/重复节点/TTL 和发现失联保护。
 - 最终 verify.ps1 -Integration、全量 go vet ./... 和 verify-linux.ps1 通过；实际七服务健康、认证 RPC、Gateway readyz 200 和匿名资料 401 验证通过，六个独立依赖健康，迁移 010 非 dirty。
 - 详细边界和部署配置见 backend/docs/DISTRIBUTED.md。继续使用原十个固定测试身份；整体目标尚待 B09 容器部署和逐项完整验收。
+
+## B09：完整验收与部署维护（2026-12-16）
+
+- 重新读取参考仓库三个 .api / user.proto，独立核对 42 HTTP/6 业务 RPC 清单；全部路径与实现证据齐全。新增 10 个业务 HTTP 补足资料编辑、上传完成/授权、WS 票据、已读和群维护，当前 52 业务路径加两个健康路径。逐项映射见 backend/docs/REFERENCE_HTTP_MATRIX.md，完整 15 项范围复核见 backend/docs/ACCEPTANCE.md。
+- 交付统一 scratch 后端镜像及 Compose overlay；八个应用容器均以 10001 运行、只读根文件系统、cap_drop ALL、日志轮转。六个依赖与八个应用真实启动健康，Gateway readyz=200；User RPC 使用服务密钥探测。保留宿主机模式并拒绝端口冲突导致的假成功。
+- 从 .api 经 goctl 生成 User/Offline/Red Packet readyz，接入数据库依赖检查；Eventbus/Realtime 增加内部 Prometheus 指标，真实 SQL 测试证明没有采集错误。所有服务/维护程序支持有边界的 *_FILE Secret 注入，配置冲突拒绝启动且不输出值。
+- 分离 MinIO 私有操作 endpoint 与公开签名 endpoint，region 显式配置，签名不依赖公开地址可达。修复本地容器 Mailpit 主机名与 SMTP 明文保护冲突：仅显式无认证开发接收器可例外，远程带凭据投递仍要求 TLS。
+- 完成 Gateway 可信 TLS 入口 CIDR 配置，仅接受可信直接对端覆盖的单值 X-Real-IP；拒绝全网信任、重复/链式伪造。默认不信任转发头，内部 peer IP 继续使用 HMAC。给出不记录票据查询串的 nginx HTTPS/WS/S3 示例。
+- 新增 storagectl 对已发布媒体导出/校验导入/安全 GC；manifest 限量和严格对象格式、SHA256、路径穿越拒绝。backup/restore 提供单事务 SQL、数据库/manifest 校验、显式 Replace、异桶确认和还原后资金对账。发布对象不可变，备份期间禁止并行 GC；Secret 与备份需由部署独立保管。
+- acceptance.ps1 在专用 acceptance_test 库/bucket/topic 复用 chat 三角色，真实执行 11 组公开 HTTP/WS/SMTP/S3 场景，包括重启 Realtime、停止 Kafka 后 durable ACK/离线读取/恢复推送、踢人重入边界、红包重试和自动退款、Token/旧 WS 撤销。最终镜像完整场景再次通过，报告 completed=true、accounts=3。
+- 对 2 个红包/4 个钱包对账零差异，备份还原至独立 infinitechat_restore_test 库和 infinitechat-restore-test 桶；13 条消息、2 个已发布图片（148 字节）、300000 分余额全部恢复，对象 SHA256 校验和还原资金对账通过。finally 恢复正常应用栈，正常应用库测试邮箱数为 0，所有 14 个容器健康。
+- 最终 verify.ps1 -Integration 全部通过（integration 21.558s），全量 go vet ./... 与 contractcheck 通过（missing=[]）；最终 Linux go test -race ./integration 通过（24.683s）。全部测试身份仍为十个固定邮箱，未增加新测试身份。
+- B01–B09 的业务与部署验收均完成。剩余由部署填写公网域名/证书、生产 SMTP/SMS、Secret、基础设施地址及容灾配置，见 backend/docs/DEPLOYMENT.md；没有遗留需用户实现的参考后端业务。前端未纳入本次工作。

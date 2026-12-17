@@ -1,6 +1,7 @@
 package main
 
 import (
+	"backend/common/runtimeconfig"
 	"backend/service/user/rpc/user"
 	"context"
 	"encoding/json"
@@ -13,6 +14,7 @@ import (
 )
 
 func main() {
+	runtimeconfig.MustLoadSecrets()
 	address := os.Getenv("RPC_ADDR")
 	if address == "" {
 		address = "127.0.0.1:8105"

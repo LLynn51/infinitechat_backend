@@ -1,8 +1,19 @@
 # Local dependency foundation
 
-This directory owns the replaceable local dependency stack for the user module.
-Application services continue to run on the host during the early reproduction
-stages; containers expose their ports only on `127.0.0.1`.
+This directory owns the complete backend's local dependency and application
+stack. Containers expose host ports only on `127.0.0.1`.
+
+Start the complete container backend from the repository root:
+
+```powershell
+.\deploy\local\start-containers.ps1
+```
+
+Gateway is at http://127.0.0.1:10010 and WS at ws://127.0.0.1:10010/ws/chat.
+See [deployment and operations](../../backend/docs/DEPLOYMENT.md) for production
+configuration, health/metrics, secret files, backup/restore, and deployed
+acceptance. The [acceptance record](../../backend/docs/ACCEPTANCE.md) maps the
+original scope to executed evidence.
 
 ## Automated isolated setup (PowerShell 7)
 

@@ -28,11 +28,13 @@ type Config struct {
 		Brokers []string
 	}
 	Minio struct {
-		Endpoint  string
-		AccessKey string
-		SecretKey string
-		Bucket    string
-		BaseURL   string `json:",default=http://127.0.0.1:8104"`
+		PublicEndpoint string `json:",optional"`
+		Region         string `json:",default=us-east-1"`
+		Endpoint       string
+		AccessKey      string
+		SecretKey      string
+		Bucket         string
+		BaseURL        string `json:",default=http://127.0.0.1:8104"`
 	}
 }
 
@@ -54,6 +56,7 @@ type AccountConfig struct {
 	SMTPPassword      string `json:",optional"`
 	SMTPFrom          string `json:",optional"`
 	SMTPRequireTLS    bool   `json:",default=true"`
+	SMTPInsecureLocal bool   `json:",optional"`
 	SMSURL            string `json:",optional"`
 	SMSKey            string `json:",optional"`
 }

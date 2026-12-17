@@ -2,6 +2,7 @@ package main
 
 import (
 	"backend/common/packet"
+	"backend/common/runtimeconfig"
 	"backend/common/storage"
 	"context"
 	"encoding/json"
@@ -11,9 +12,14 @@ import (
 )
 
 func main() {
+	runtimeconfig.MustLoadSecrets()
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
-	db, err := storage.Open(ctx, os.Getenv("MYSQL_DSN"))
+	dsn, err := storage.EnvironmentDSN()
+	if err != nil {
+		log.Fatal(err)
+	}
+	db, err := storage.Open(ctx, dsn)
 	if err != nil {
 		log.Fatal(err)
 	}

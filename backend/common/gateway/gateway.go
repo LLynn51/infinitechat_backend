@@ -7,9 +7,11 @@ import (
 	registry "backend/common/etcd"
 	"context"
 	"encoding/json"
+	"fmt"
 	"net"
 	"net/http"
 	"net/http/httputil"
+	"net/netip"
 	"net/url"
 	"strings"
 	"time"
@@ -26,6 +28,46 @@ type Gateway struct {
 	AllowedOrigins []string
 	ProxySecret    string
 	Transport      *http.Transport
+	trustedProxies []netip.Prefix
+}
+
+// SetTrustedProxies trusts X-Real-IP only from explicitly configured ingress
+// addresses. The ingress must overwrite this header with its TCP client's IP.
+func (g *Gateway) SetTrustedProxies(cidrs []string) error {
+	prefixes := make([]netip.Prefix, 0, len(cidrs))
+	for _, value := range cidrs {
+		prefix, err := netip.ParsePrefix(value)
+		if err != nil || prefix.Bits() == 0 {
+			return fmt.Errorf("invalid trusted ingress CIDR")
+		}
+		prefixes = append(prefixes, prefix.Masked())
+	}
+	g.trustedProxies = prefixes
+	return nil
+}
+func (g *Gateway) clientIP(r *http.Request) string {
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		host = r.RemoteAddr
+	}
+	peer, err := netip.ParseAddr(host)
+	if err != nil {
+		return host
+	}
+	peer = peer.Unmap()
+	for _, prefix := range g.trustedProxies {
+		if prefix.Contains(peer) {
+			values := r.Header.Values("X-Real-IP")
+			if len(values) == 1 {
+				ip, err := netip.ParseAddr(values[0])
+				if err == nil && ip.Zone() == "" {
+					return ip.Unmap().String()
+				}
+			}
+			break
+		}
+	}
+	return peer.String()
 }
 
 func New(accounts *account.Service, discovery Discovery, origins []string, secret string) *Gateway {
@@ -173,13 +215,11 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if target.Scheme == "wss" {
 		target.Scheme = "https"
 	}
-	actual, _, err := net.SplitHostPort(r.RemoteAddr)
-	if err != nil {
-		actual = r.RemoteAddr
-	}
+	actual := g.clientIP(r)
 	proxy := &httputil.ReverseProxy{Transport: g.Transport, FlushInterval: -1, Rewrite: func(request *httputil.ProxyRequest) {
 		request.SetURL(target)
 		request.SetXForwarded()
+		request.Out.Header.Del("X-Real-IP")
 		authhttp.SignPeer(request.Out, g.ProxySecret, actual)
 	}, ErrorHandler: func(w http.ResponseWriter, r *http.Request, err error) {
 		respond(w, 502, "后端连接暂时不可用")

@@ -1,0 +1,11 @@
+Name: gateway
+Host: 0.0.0.0
+Port: 10010
+DataSource: "${MYSQL_USER}:${MYSQL_PASSWORD}@tcp(${MYSQL_HOST}:${MYSQL_PORT})/${MYSQL_DATABASE}?charset=utf8mb4&parseTime=true&loc=UTC"
+OTPSecret: "${OTP_SECRET}"
+ProxySecret: "${PROXY_SECRET}"
+Registry:
+    Endpoints: ["${ETCD_ENDPOINT}"]
+    Prefix: "${REGISTRY_PREFIX}"
+AllowedOrigins: ${ALLOWED_ORIGINS_JSON}
+TrustedProxyCIDRs: ${TRUSTED_PROXY_CIDRS_JSON}

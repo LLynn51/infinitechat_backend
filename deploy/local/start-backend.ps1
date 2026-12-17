@@ -15,6 +15,11 @@ $definitions=@(
     @{name='eventbus';package='./service/eventbus';config='service/eventbus/etc/eventbus.yaml';port=8106},
     @{name='gateway';package='./service/gateway';config='service/gateway/etc/gateway.yaml';port=10010}
 )
+& (Join-Path $PSScriptRoot 'stop-backend.ps1')
+foreach($definition in $definitions){
+    $listener=[Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback,$definition.port)
+    try {$listener.Start()} catch {throw ('Port '+$definition.port+' is occupied; stop the other backend mode before starting host processes.')} finally {$listener.Stop()}
+}
 Push-Location (Join-Path $taskRoot 'backend')
 try {
     foreach($definition in $definitions){
@@ -38,13 +43,15 @@ try {
     foreach($record in $records){
         $ready=$false
         for($attempt=0;$attempt -lt 60;$attempt++){
+            $ownedProcess=Get-Process -Id $record.id -ErrorAction SilentlyContinue
+            if(!$ownedProcess -or $ownedProcess.Path -ne $record.path){throw ('Process exited before readiness: '+$record.name)}
             if($record.name -eq 'user-rpc'){
                 & (Join-Path $buildDir 'check-rpc.exe') 2>$null | Out-Null
                 if($LASTEXITCODE -eq 0){$ready=$true;break}
                 Start-Sleep -Milliseconds 250
                 continue
             }
-            try{$health=Invoke-RestMethod ('http://127.0.0.1:'+ $record.port+'/healthz') -TimeoutSec 1;if($health.status -eq 'ok'){$ready=$true;break}}catch{}
+            try{$health=Invoke-WebRequest ('http://127.0.0.1:'+ $record.port+'/readyz') -TimeoutSec 1;if($health.StatusCode -eq 200){$ready=$true;break}}catch{}
             Start-Sleep -Milliseconds 250
         }
         if(!$ready){throw ('Health check failed: '+$record.name+'; inspect .runtime logs')}

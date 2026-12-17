@@ -38,4 +38,9 @@ func TestSMSAdapterAndFailure(t *testing.T) {
 	if err := delivery.Send(context.Background(), "alice@example.com", "register", "654321"); err == nil {
 		t.Fatal("remote SMTP without TLS accepted")
 	}
+	delivery.Config.SMTPInsecureLocal = true
+	delivery.Config.SMTPPassword = "must-not-travel-in-plaintext"
+	if err := delivery.Send(context.Background(), "alice@example.com", "register", "654321"); err == nil || err.Error() != "remote SMTP requires TLS" {
+		t.Fatal("development SMTP exception allowed remote credentials", err)
+	}
 }

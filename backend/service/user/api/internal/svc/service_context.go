@@ -47,7 +47,7 @@ func NewServiceContext(c config.Config) *ServiceContext {
 			}
 		}
 		a := c.Account
-		service, err := account.New(db, account.Config{ProxySecret: c.ProxySecret, OTPSecret: a.OTPSecret, AccessTTL: time.Duration(a.AccessMinutes) * time.Minute, RefreshTTL: time.Duration(a.RefreshDays) * 24 * time.Hour, BcryptCost: a.BcryptCost, WSURL: a.WSURL}, &account.Delivery{Config: account.DeliveryConfig{SMTPHost: a.SMTPHost, SMTPPort: a.SMTPPort, SMTPUser: a.SMTPUser, SMTPPassword: a.SMTPPassword, SMTPFrom: a.SMTPFrom, SMTPRequireTLS: a.SMTPRequireTLS, SMSURL: a.SMSURL, SMSKey: a.SMSKey}})
+		service, err := account.New(db, account.Config{ProxySecret: c.ProxySecret, OTPSecret: a.OTPSecret, AccessTTL: time.Duration(a.AccessMinutes) * time.Minute, RefreshTTL: time.Duration(a.RefreshDays) * 24 * time.Hour, BcryptCost: a.BcryptCost, WSURL: a.WSURL}, &account.Delivery{Config: account.DeliveryConfig{SMTPHost: a.SMTPHost, SMTPPort: a.SMTPPort, SMTPUser: a.SMTPUser, SMTPPassword: a.SMTPPassword, SMTPFrom: a.SMTPFrom, SMTPRequireTLS: a.SMTPRequireTLS, SMTPInsecureLocal: a.SMTPInsecureLocal, SMSURL: a.SMSURL, SMSKey: a.SMSKey}})
 		if err != nil {
 			db.Close()
 			panic(err)
@@ -63,7 +63,7 @@ func NewServiceContext(c config.Config) *ServiceContext {
 		}
 		service.AfterRegister = onboard.AfterRegister
 		if c.Minio.Endpoint != "" {
-			m, err := media.New(ctx, db, media.Config{Endpoint: c.Minio.Endpoint, AccessKey: c.Minio.AccessKey, SecretKey: c.Minio.SecretKey, Bucket: c.Minio.Bucket, BaseURL: c.Minio.BaseURL})
+			m, err := media.New(ctx, db, media.Config{Endpoint: c.Minio.Endpoint, PublicEndpoint: c.Minio.PublicEndpoint, Region: c.Minio.Region, AccessKey: c.Minio.AccessKey, SecretKey: c.Minio.SecretKey, Bucket: c.Minio.Bucket, BaseURL: c.Minio.BaseURL})
 			if err != nil {
 				db.Close()
 				panic(err)

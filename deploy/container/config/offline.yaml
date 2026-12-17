@@ -1,0 +1,20 @@
+Name: offline
+Port: 8101
+Host: 0.0.0.0
+DevServer:
+    Enabled: false
+Middlewares:
+    Log: false
+Log:
+    Mode: console
+    Stat: false
+    Level: info
+DataSource: "${MYSQL_USER}:${MYSQL_PASSWORD}@tcp(${MYSQL_HOST}:${MYSQL_PORT})/${MYSQL_DATABASE}?charset=utf8mb4&parseTime=true&loc=UTC"
+OTPSecret: "${OTP_SECRET}"
+ProxySecret: "${PROXY_SECRET}"
+Registry:
+    Endpoints: ["${ETCD_ENDPOINT}"]
+    Prefix: "${REGISTRY_PREFIX}"
+    NodeID: "${NODE_ID}"
+    AdvertiseURL: "http://${SERVICE_HOST}:8101"
+AutoMigrate: true

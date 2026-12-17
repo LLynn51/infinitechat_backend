@@ -3,6 +3,8 @@ package main
 import (
 	"backend/common/events"
 	"backend/common/kafka"
+	"backend/common/observability"
+	"backend/common/runtimeconfig"
 	"backend/common/storage"
 	"backend/migrations"
 	"context"
@@ -26,6 +28,7 @@ type config struct {
 }
 
 func main() {
+	runtimeconfig.MustLoadSecrets()
 	file := flag.String("f", "etc/eventbus.yaml", "configuration file")
 	flag.Parse()
 	var c config
@@ -54,6 +57,7 @@ func main() {
 	go func() { defer close(finished); worker.Run(ctx, 100*time.Millisecond) }()
 	defer func() { stop(); <-finished }()
 	mux := http.NewServeMux()
+	mux.HandleFunc("GET /metrics", observability.Metrics(db, nil))
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
 		json.NewEncoder(w).Encode(map[string]string{"service": "eventbus", "status": "ok"})
 	})

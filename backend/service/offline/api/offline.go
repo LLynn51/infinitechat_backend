@@ -6,6 +6,7 @@ package main
 import (
 	"backend/common/authhttp"
 	registry "backend/common/etcd"
+	"backend/common/runtimeconfig"
 	"context"
 	"flag"
 	"fmt"
@@ -21,6 +22,7 @@ import (
 var configFile = flag.String("f", "etc/offline-api.yaml", "the config file")
 
 func main() {
+	runtimeconfig.MustLoadSecrets()
 	flag.Parse()
 
 	var c config.Config

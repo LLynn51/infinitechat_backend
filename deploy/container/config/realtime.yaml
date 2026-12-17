@@ -1,0 +1,18 @@
+Name: realtime
+Host: 0.0.0.0
+Port: 8102
+WebSocketPort: 9101
+DataSource: "${MYSQL_USER}:${MYSQL_PASSWORD}@tcp(${MYSQL_HOST}:${MYSQL_PORT})/${MYSQL_DATABASE}?charset=utf8mb4&parseTime=true&loc=UTC"
+OTPSecret: "${OTP_SECRET}"
+ProxySecret: "${PROXY_SECRET}"
+Registry:
+    Endpoints: ["${ETCD_ENDPOINT}"]
+    Prefix: "${REGISTRY_PREFIX}"
+    NodeID: "${NODE_ID}"
+    AdvertiseURL: "http://${SERVICE_HOST}:8102"
+AdvertiseWSURL: "ws://${SERVICE_HOST}:9101/ws/chat"
+AutoMigrate: true
+AllowedOrigins: ${ALLOWED_ORIGINS_JSON}
+Bus:
+    Brokers: ["${KAFKA_BROKER}"]
+    Topic: "${BUS_TOPIC}"

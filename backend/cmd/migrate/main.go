@@ -1,6 +1,7 @@
 package main
 
 import (
+	"backend/common/runtimeconfig"
 	"context"
 	"encoding/json"
 	"flag"
@@ -13,11 +14,12 @@ import (
 )
 
 func main() {
+	runtimeconfig.MustLoadSecrets()
 	status := flag.Bool("status", false, "show applied versions without changing schema")
 	flag.Parse()
-	dsn := os.Getenv("MYSQL_DSN")
-	if dsn == "" {
-		log.Fatal("MYSQL_DSN must be set; credentials are never read from command-line flags")
+	dsn, err := storage.EnvironmentDSN()
+	if err != nil {
+		log.Fatal(err)
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()

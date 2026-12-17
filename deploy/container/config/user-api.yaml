@@ -1,0 +1,54 @@
+Name: user-api
+Port: 8104
+Host: 0.0.0.0
+DevServer:
+    Enabled: false
+Middlewares:
+    Log: false
+Log:
+    Mode: console
+    Stat: false
+    Level: info
+DataSource: "${MYSQL_USER}:${MYSQL_PASSWORD}@tcp(${MYSQL_HOST}:${MYSQL_PORT})/${MYSQL_DATABASE}?charset=utf8mb4&parseTime=true&loc=UTC"
+OTPSecret: "${OTP_SECRET}"
+ProxySecret: "${PROXY_SECRET}"
+Registry:
+    Endpoints: ["${ETCD_ENDPOINT}"]
+    Prefix: "${REGISTRY_PREFIX}"
+    NodeID: "${NODE_ID}"
+    AdvertiseURL: "http://${SERVICE_HOST}:8104"
+Account:
+    OTPSecret: "${OTP_SECRET}"
+    AccessMinutes: 15
+    RefreshDays: 7
+    BcryptCost: 12
+    WSURL: "${PUBLIC_WS_URL}"
+    AutoMigrate: true
+    InitialBalanceFen: ${INITIAL_BALANCE_FEN}
+    OnboardingBotID: ${ONBOARDING_BOT_ID}
+    SMTPHost: "${SMTP_HOST}"
+    SMTPPort: ${SMTP_PORT}
+    SMTPFrom: "${SMTP_FROM}"
+    SMTPUser: "${SMTP_USER}"
+    SMTPPassword: "${SMTP_PASSWORD}"
+    SMTPRequireTLS: ${SMTP_REQUIRE_TLS}
+    SMTPInsecureLocal: ${SMTP_INSECURE_LOCAL}
+    SMSURL: "${SMS_URL}"
+    SMSKey: "${SMS_KEY}"
+Redis:
+    Host: "redis:6379"
+    Pass: "${REDIS_PASSWORD}"
+    Type: node
+Etcd:
+    Endpoints: ["${ETCD_ENDPOINT}"]
+    Prefix: "${REGISTRY_PREFIX}"
+Kafka:
+    Brokers: ["${KAFKA_BROKER}"]
+Minio:
+    Endpoint: "${MINIO_ENDPOINT}"
+    PublicEndpoint: "${MINIO_PUBLIC_ENDPOINT}"
+    Region: "${MINIO_REGION}"
+    AccessKey: "${MINIO_ACCESS_KEY}"
+    SecretKey: "${MINIO_SECRET_KEY}"
+    Bucket: "${MINIO_BUCKET}"
+    BaseURL: "${PUBLIC_API_URL}"

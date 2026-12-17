@@ -1,0 +1,225 @@
+{
+  "revision": "52c4009bd62da9657d6e63cb2b263f40c3d83b00",
+  "rpc": [
+    "GetGroupMemberIds",
+    "GetUserInfo",
+    "BatchGetUserInfos",
+    "GetUserSessionRole",
+    "ValidateSingleMessage",
+    "ValidateGroupMessage"
+  ],
+  "rpcEvidence": "integration/group_http_rpc_test.go:TestIntegrationAuthenticatedUserRPC",
+  "http": [
+    {
+      "path": "/api/user/sendCaptcha",
+      "evidence": "service/user/api/internal/handler/accounts_integration_test.go:TestIntegrationHTTPAccountsAndSMTP",
+      "method": "GET"
+    },
+    {
+      "path": "/api/user/loginPassword",
+      "evidence": "service/user/api/internal/handler/accounts_integration_test.go:TestIntegrationHTTPAccountsAndSMTP",
+      "method": "POST"
+    },
+    {
+      "path": "/api/user/loginCode",
+      "evidence": "service/user/api/internal/handler/accounts_integration_test.go:TestIntegrationHTTPAccountsAndSMTP",
+      "method": "POST"
+    },
+    {
+      "path": "/api/user/register",
+      "evidence": "service/user/api/internal/handler/accounts_integration_test.go:TestIntegrationHTTPAccountsAndSMTP",
+      "method": "POST"
+    },
+    {
+      "path": "/api/user/logout",
+      "evidence": "service/user/api/internal/handler/accounts_integration_test.go:TestIntegrationHTTPAccountsAndSMTP",
+      "method": "POST"
+    },
+    {
+      "path": "/api/user/getUserInfo",
+      "evidence": "service/user/api/internal/handler/accounts_integration_test.go:TestIntegrationHTTPAccountsAndSMTP",
+      "method": "GET"
+    },
+    {
+      "path": "/api/user/updatePassword",
+      "evidence": "service/user/api/internal/handler/accounts_integration_test.go:TestIntegrationHTTPAccountsAndSMTP",
+      "method": "POST"
+    },
+    {
+      "path": "/api/user/refresh/uri",
+      "evidence": "service/user/api/internal/handler/accounts_integration_test.go:TestIntegrationHTTPAccountsAndSMTP",
+      "method": "GET"
+    },
+    {
+      "path": "/api/user/uploadUrl",
+      "evidence": "integration/media_wallet_test.go:TestIntegrationMediaAndWalletHTTP",
+      "method": "GET"
+    },
+    {
+      "path": "/api/user/update/avatar",
+      "evidence": "integration/media_wallet_test.go:TestIntegrationMediaAndWalletHTTP",
+      "method": "POST"
+    },
+    {
+      "path": "/api/user/balance/:userId",
+      "evidence": "integration/media_wallet_test.go:TestIntegrationMediaAndWalletHTTP",
+      "method": "GET"
+    },
+    {
+      "path": "/api/user/balanceDetail/:userId",
+      "evidence": "integration/media_wallet_test.go:TestIntegrationMediaAndWalletHTTP",
+      "method": "GET"
+    },
+    {
+      "path": "/api/user/auth/refresh",
+      "evidence": "service/user/api/internal/handler/accounts_integration_test.go:TestIntegrationHTTPAccountsAndSMTP",
+      "method": "POST"
+    },
+    {
+      "path": "/api/contact/:userId/user/search",
+      "evidence": "service/user/api/internal/handler/accounts_integration_test.go:TestIntegrationHTTPAccountsAndSMTP",
+      "method": "GET"
+    },
+    {
+      "path": "/api/contact/:userId/friend",
+      "evidence": "service/user/api/internal/handler/accounts_integration_test.go:TestIntegrationHTTPAccountsAndSMTP",
+      "method": "GET"
+    },
+    {
+      "path": "/api/contact/:userId/friend/:receiveuserId",
+      "evidence": "service/user/api/internal/handler/accounts_integration_test.go:TestIntegrationHTTPAccountsAndSMTP",
+      "method": "POST"
+    },
+    {
+      "path": "/api/contact/:userId/apply",
+      "evidence": "service/user/api/internal/handler/accounts_integration_test.go:TestIntegrationHTTPAccountsAndSMTP",
+      "method": "GET"
+    },
+    {
+      "path": "/api/contact/:userId/applyCount",
+      "evidence": "service/user/api/internal/handler/accounts_integration_test.go:TestIntegrationHTTPAccountsAndSMTP",
+      "method": "GET"
+    },
+    {
+      "path": "/api/contact/:userId/friend/:receiveuserId",
+      "evidence": "service/user/api/internal/handler/accounts_integration_test.go:TestIntegrationHTTPAccountsAndSMTP",
+      "method": "DELETE"
+    },
+    {
+      "path": "/api/contact/:userId/block/:receiveuserId",
+      "evidence": "service/user/api/internal/handler/accounts_integration_test.go:TestIntegrationHTTPAccountsAndSMTP",
+      "method": "POST"
+    },
+    {
+      "path": "/api/contact/:userId/block/:receiveuserId",
+      "evidence": "service/user/api/internal/handler/accounts_integration_test.go:TestIntegrationHTTPAccountsAndSMTP",
+      "method": "DELETE"
+    },
+    {
+      "path": "/api/contact/:userId/application/:status",
+      "evidence": "service/user/api/internal/handler/accounts_integration_test.go:TestIntegrationHTTPAccountsAndSMTP",
+      "method": "POST"
+    },
+    {
+      "path": "/api/contact/:userId/friend/:friendId",
+      "evidence": "service/user/api/internal/handler/accounts_integration_test.go:TestIntegrationHTTPAccountsAndSMTP",
+      "method": "GET"
+    },
+    {
+      "path": "/api/group",
+      "evidence": "integration/group_http_rpc_test.go:TestIntegrationGroupAndNotificationHTTP",
+      "method": "POST"
+    },
+    {
+      "path": "/api/group/invite",
+      "evidence": "integration/group_http_rpc_test.go:TestIntegrationGroupAndNotificationHTTP",
+      "method": "POST"
+    },
+    {
+      "path": "/api/group/kick",
+      "evidence": "integration/group_http_rpc_test.go:TestIntegrationGroupAndNotificationHTTP",
+      "method": "POST"
+    },
+    {
+      "path": "/api/group/exit",
+      "evidence": "integration/group_http_rpc_test.go:TestIntegrationGroupAndNotificationHTTP",
+      "method": "POST"
+    },
+    {
+      "path": "/api/group/:sessionId/members",
+      "evidence": "integration/group_http_rpc_test.go:TestIntegrationGroupAndNotificationHTTP",
+      "method": "GET"
+    },
+    {
+      "path": "/api/group/user/:userId",
+      "evidence": "integration/group_http_rpc_test.go:TestIntegrationGroupAndNotificationHTTP",
+      "method": "GET"
+    },
+    {
+      "path": "/api/group/:sessionId/count",
+      "evidence": "integration/group_http_rpc_test.go:TestIntegrationGroupAndNotificationHTTP",
+      "method": "GET"
+    },
+    {
+      "path": "/api/offline/data",
+      "evidence": "integration/websocket_test.go:TestIntegrationWebSocketOfflineReplayAndRevocation",
+      "method": "GET"
+    },
+    {
+      "path": "/api/offline/messages",
+      "evidence": "integration/websocket_test.go:TestIntegrationWebSocketOfflineReplayAndRevocation",
+      "method": "POST"
+    },
+    {
+      "path": "/api/offline/historical/messages",
+      "evidence": "integration/websocket_test.go:TestIntegrationWebSocketOfflineReplayAndRevocation",
+      "method": "POST"
+    },
+    {
+      "path": "/api/offline/notification/:userId/unread",
+      "evidence": "integration/group_http_rpc_test.go:TestIntegrationGroupAndNotificationHTTP",
+      "method": "GET"
+    },
+    {
+      "path": "/api/offline/notification/:userId/unread/count",
+      "evidence": "integration/group_http_rpc_test.go:TestIntegrationGroupAndNotificationHTTP",
+      "method": "GET"
+    },
+    {
+      "path": "/api/offline/notification/:userId/read/:notificationId",
+      "evidence": "integration/group_http_rpc_test.go:TestIntegrationGroupAndNotificationHTTP",
+      "method": "POST"
+    },
+    {
+      "path": "/api/offline/notification/:userId/read/batch",
+      "evidence": "integration/group_http_rpc_test.go:TestIntegrationGroupAndNotificationHTTP",
+      "method": "POST"
+    },
+    {
+      "path": "/api/offline/notification/:userId/read/all",
+      "evidence": "integration/group_http_rpc_test.go:TestIntegrationGroupAndNotificationHTTP",
+      "method": "POST"
+    },
+    {
+      "path": "/api/chat/redPacket/send",
+      "evidence": "integration/packet_http_test.go:TestIntegrationPacketHTTP",
+      "method": "POST"
+    },
+    {
+      "path": "/api/chat/redPacket/receive",
+      "evidence": "integration/packet_http_test.go:TestIntegrationPacketHTTP",
+      "method": "POST"
+    },
+    {
+      "path": "/api/chat/redPacket",
+      "evidence": "integration/packet_http_test.go:TestIntegrationPacketHTTP",
+      "method": "GET"
+    },
+    {
+      "path": "/api/chat/redPacket/basic",
+      "evidence": "integration/packet_http_test.go:TestIntegrationPacketHTTP",
+      "method": "GET"
+    }
+  ],
+  "reference": "infinitechatgo"
+}

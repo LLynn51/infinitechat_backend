@@ -1,6 +1,7 @@
 package main
 
 import (
+	"backend/common/runtimeconfig"
 	rpcserver "backend/service/user/rpc/server"
 	"flag"
 	"fmt"
@@ -21,6 +22,7 @@ import (
 var configFile = flag.String("f", "etc/user.yaml", "the config file")
 
 func main() {
+	runtimeconfig.MustLoadSecrets()
 	flag.Parse()
 
 	var c config.Config

@@ -207,6 +207,9 @@ type WsUriResponse {
 service user-api {
 	@handler health
 	get /healthz returns (HealthResponse)
+
+	@handler readiness
+	get /readyz returns (HealthResponse)
 }
 
 @server (

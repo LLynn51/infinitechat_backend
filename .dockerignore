@@ -1,0 +1,9 @@
+.git
+.idea
+.runtime
+**/.env
+**/.env.*.private
+**/*.exe
+backend/bin
+**/*.test
+**/*.test.exe

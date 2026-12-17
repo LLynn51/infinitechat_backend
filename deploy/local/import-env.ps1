@@ -15,7 +15,7 @@ foreach ($line in Get-Content -LiteralPath $Path) {
 
     $parts = $trimmed.Split("=", 2)
     if ($parts.Count -ne 2 -or $parts[0].Trim().Length -eq 0) {
-        throw "Invalid environment line: $line"
+        throw "Invalid environment entry in $Path"
     }
 
     $name = $parts[0].Trim()
