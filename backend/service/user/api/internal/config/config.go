@@ -4,6 +4,7 @@
 package config
 
 import (
+	registry "backend/common/etcd"
 	"github.com/zeromicro/go-zero/core/stores/cache"
 	"github.com/zeromicro/go-zero/core/stores/redis"
 	"github.com/zeromicro/go-zero/rest"
@@ -11,11 +12,13 @@ import (
 
 type Config struct {
 	rest.RestConf
-	DataSource string
-	Account    AccountConfig `json:",optional"`
-	Redis      redis.RedisConf
-	Cache      cache.CacheConf `json:",optional"`
-	Etcd       struct {
+	DataSource  string
+	ProxySecret string          `json:",optional"`
+	Registry    registry.Config `json:",optional"`
+	Account     AccountConfig   `json:",optional"`
+	Redis       redis.RedisConf
+	Cache       cache.CacheConf `json:",optional"`
+	Etcd        struct {
 		Endpoints   []string
 		Prefix      string
 		RegisterKey string `json:",optional"`

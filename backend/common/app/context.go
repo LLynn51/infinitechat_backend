@@ -12,6 +12,7 @@ import (
 )
 
 type Config struct {
+	ProxySecret string
 	DataSource  string
 	OTPSecret   string
 	AutoMigrate bool
@@ -34,7 +35,7 @@ func Open(ctx context.Context, c Config) (*Context, error) {
 			return nil, err
 		}
 	}
-	accounts, err := account.New(db, account.Config{OTPSecret: c.OTPSecret}, nil)
+	accounts, err := account.New(db, account.Config{OTPSecret: c.OTPSecret, ProxySecret: c.ProxySecret}, nil)
 	if err != nil {
 		db.Close()
 		return nil, err

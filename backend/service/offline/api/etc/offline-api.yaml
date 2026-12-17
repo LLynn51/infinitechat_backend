@@ -1,6 +1,11 @@
 Name: offline-api
 Host: 127.0.0.1
 Port: 8101
+ProxySecret: "${PROXY_SECRET}"
+Registry:
+    Endpoints: ["${ETCD_ENDPOINT}"]
+    NodeID: offline-local
+    AdvertiseURL: "http://127.0.0.1:8101"
 DevServer:
   Enabled: false
 

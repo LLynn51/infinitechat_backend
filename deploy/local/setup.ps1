@@ -5,7 +5,7 @@ $localRoot = $PSScriptRoot
 $envFile = Join-Path $localRoot '.env'
 if (!(Test-Path -LiteralPath $envFile)) {
     $localEnv = Get-Content -Raw -LiteralPath (Join-Path $localRoot '.env.example')
-    foreach ($name in @('MYSQL_PASSWORD','MYSQL_ROOT_PASSWORD','REDIS_PASSWORD','MINIO_SECRET_KEY','OTP_SECRET','RPC_SECRET')) {
+    foreach ($name in @('MYSQL_PASSWORD','MYSQL_ROOT_PASSWORD','REDIS_PASSWORD','MINIO_SECRET_KEY','OTP_SECRET','RPC_SECRET','PROXY_SECRET')) {
         $randomValue = [Convert]::ToHexString([System.Security.Cryptography.RandomNumberGenerator]::GetBytes(24)).ToLowerInvariant()
         $localEnv = [regex]::Replace($localEnv, '(?m)^'+$name+'=.*$', $name+'='+$randomValue)
     }
@@ -27,10 +27,14 @@ if ($existingContent -notmatch '(?m)^RPC_SECRET=') {
     $rpcSecret=[Convert]::ToHexString([System.Security.Cryptography.RandomNumberGenerator]::GetBytes(32)).ToLowerInvariant()
     Add-Content -LiteralPath $envFile -Value "`nRPC_SECRET=$rpcSecret" -Encoding utf8NoBOM
 }
+if ($existingContent -notmatch '(?m)^PROXY_SECRET=') {
+    $proxySecret=[Convert]::ToHexString([System.Security.Cryptography.RandomNumberGenerator]::GetBytes(32)).ToLowerInvariant()
+    Add-Content -LiteralPath $envFile -Value "`nPROXY_SECRET=$proxySecret" -Encoding utf8NoBOM
+}
 $composeArgs = @('compose','--env-file',$envFile,'-f',(Join-Path $localRoot 'compose.yaml'))
 & docker @composeArgs config --quiet
 if ($LASTEXITCODE -ne 0) { throw 'Invalid Compose configuration' }
-$services = if ($CoreOnly) { @('mysql','redis','mailpit','etcd','minio') } else { @() }
+$services = if ($CoreOnly) { @('mysql','redis','mailpit','etcd','minio','kafka') } else { @() }
 & docker @composeArgs up -d --wait --wait-timeout 180 @services
 if ($LASTEXITCODE -ne 0) { throw 'Dependency startup failed' }
 # All expansion happens inside the owned container; no credential is placed in

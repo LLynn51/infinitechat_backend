@@ -8,6 +8,7 @@ import (
 	"database/sql"
 	"embed"
 	"fmt"
+	"regexp"
 	"sort"
 	"strings"
 )
@@ -88,15 +89,27 @@ func Apply(ctx context.Context, db *sql.DB) error {
 				return err
 			}
 		}
-		// These files contain only idempotent CREATE TABLE IF NOT EXISTS
-		// statements, so a crash between MySQL DDL commits can be resumed.
+		// Table creation and plain-column index creation can be safely resumed
+		// after MySQL's implicit DDL commits. Other alterations remain rejected.
 		for _, statement := range strings.Split(string(data), ";") {
 			statement = strings.TrimSpace(statement)
 			if statement == "" {
 				continue
 			}
-			if !strings.HasPrefix(statement, "CREATE TABLE IF NOT EXISTS ") {
-				return fmt.Errorf("migration %s must contain resumable CREATE TABLE IF NOT EXISTS statements", name)
+			if match := indexPattern.FindStringSubmatch(statement); match != nil {
+				var columns sql.NullString
+				if err := conn.QueryRowContext(ctx, "SELECT GROUP_CONCAT(column_name ORDER BY seq_in_index) FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name=? AND index_name=?", match[2], match[1]).Scan(&columns); err != nil {
+					return err
+				}
+				expected := strings.Join(strings.Fields(match[3]), "")
+				if columns.Valid {
+					if columns.String != expected {
+						return fmt.Errorf("migration %s: existing index definition differs", name)
+					}
+					continue
+				}
+			} else if !strings.HasPrefix(statement, "CREATE TABLE IF NOT EXISTS ") {
+				return fmt.Errorf("migration %s must contain resumable table or plain-column index creation", name)
 			}
 			if _, err := conn.ExecContext(ctx, statement); err != nil {
 				return fmt.Errorf("migration %s: %w", name, err)
@@ -108,6 +121,8 @@ func Apply(ctx context.Context, db *sql.DB) error {
 	}
 	return nil
 }
+
+var indexPattern = regexp.MustCompile(`^CREATE INDEX ([a-zA-Z_][a-zA-Z0-9_]*) ON ([a-zA-Z_][a-zA-Z0-9_]*)\(([a-zA-Z0-9_,\s]+)\)$`)
 
 func Status(ctx context.Context, db *sql.DB) ([]Version, error) {
 	rows, err := db.QueryContext(ctx, "SELECT name, checksum, dirty FROM schema_migrations ORDER BY name")

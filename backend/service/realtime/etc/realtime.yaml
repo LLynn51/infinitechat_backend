@@ -2,6 +2,14 @@ Name: realtime
 Host: 127.0.0.1
 Port: 8102
 WebSocketPort: 9101
+ProxySecret: "${PROXY_SECRET}"
+Registry:
+    Endpoints: ["${ETCD_ENDPOINT}"]
+    NodeID: realtime-local
+    AdvertiseURL: "http://127.0.0.1:8102"
+AdvertiseWSURL: "ws://127.0.0.1:9101/ws/chat"
+Bus:
+    Brokers: ["${KAFKA_BROKER}"]
 
 DataSource: "${MYSQL_USER}:${MYSQL_PASSWORD}@tcp(${MYSQL_HOST}:${MYSQL_PORT})/${MYSQL_DATABASE}?charset=utf8mb4&parseTime=true&loc=UTC"
 OTPSecret: "${OTP_SECRET}"

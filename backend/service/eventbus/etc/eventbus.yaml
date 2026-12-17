@@ -1,0 +1,7 @@
+Name: eventbus
+Host: 127.0.0.1
+Port: 8106
+DataSource: "${MYSQL_USER}:${MYSQL_PASSWORD}@tcp(${MYSQL_HOST}:${MYSQL_PORT})/${MYSQL_DATABASE}?charset=utf8mb4&parseTime=true&loc=UTC"
+AutoMigrate: true
+Bus:
+    Brokers: ["${KAFKA_BROKER}"]

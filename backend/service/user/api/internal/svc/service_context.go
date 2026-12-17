@@ -47,7 +47,7 @@ func NewServiceContext(c config.Config) *ServiceContext {
 			}
 		}
 		a := c.Account
-		service, err := account.New(db, account.Config{OTPSecret: a.OTPSecret, AccessTTL: time.Duration(a.AccessMinutes) * time.Minute, RefreshTTL: time.Duration(a.RefreshDays) * 24 * time.Hour, BcryptCost: a.BcryptCost, WSURL: a.WSURL}, &account.Delivery{Config: account.DeliveryConfig{SMTPHost: a.SMTPHost, SMTPPort: a.SMTPPort, SMTPUser: a.SMTPUser, SMTPPassword: a.SMTPPassword, SMTPFrom: a.SMTPFrom, SMTPRequireTLS: a.SMTPRequireTLS, SMSURL: a.SMSURL, SMSKey: a.SMSKey}})
+		service, err := account.New(db, account.Config{ProxySecret: c.ProxySecret, OTPSecret: a.OTPSecret, AccessTTL: time.Duration(a.AccessMinutes) * time.Minute, RefreshTTL: time.Duration(a.RefreshDays) * 24 * time.Hour, BcryptCost: a.BcryptCost, WSURL: a.WSURL}, &account.Delivery{Config: account.DeliveryConfig{SMTPHost: a.SMTPHost, SMTPPort: a.SMTPPort, SMTPUser: a.SMTPUser, SMTPPassword: a.SMTPPassword, SMTPFrom: a.SMTPFrom, SMTPRequireTLS: a.SMTPRequireTLS, SMSURL: a.SMSURL, SMSKey: a.SMSKey}})
 		if err != nil {
 			db.Close()
 			panic(err)

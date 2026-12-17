@@ -11,7 +11,9 @@ $definitions=@(
     @{name='user-rpc';package='./service/user/rpc';config='service/user/rpc/etc/user.yaml';port=8105},
     @{name='offline';package='./service/offline/api';config='service/offline/api/etc/offline-api.yaml';port=8101},
     @{name='redpacket';package='./service/redpacket/api';config='service/redpacket/api/etc/redpacket-api.yaml';port=8103},
-    @{name='realtime';package='./service/realtime';config='service/realtime/etc/realtime.yaml';port=8102}
+    @{name='realtime';package='./service/realtime';config='service/realtime/etc/realtime.yaml';port=8102},
+    @{name='eventbus';package='./service/eventbus';config='service/eventbus/etc/eventbus.yaml';port=8106},
+    @{name='gateway';package='./service/gateway';config='service/gateway/etc/gateway.yaml';port=10010}
 )
 Push-Location (Join-Path $taskRoot 'backend')
 try {
@@ -48,7 +50,10 @@ try {
         if(!$ready){throw ('Health check failed: '+$record.name+'; inspect .runtime logs')}
         Write-Host ($record.name+' ready on '+$record.port)
     }
-    Write-Host 'WebSocket: ws://127.0.0.1:9101/ws/chat'
+    $gatewayReady=$false
+    for($attempt=0;$attempt -lt 60;$attempt++){try{Invoke-WebRequest 'http://127.0.0.1:10010/readyz' -TimeoutSec 1 | Out-Null;$gatewayReady=$true;break}catch{};Start-Sleep -Milliseconds 250}
+    if(!$gatewayReady){throw 'Gateway discovery readiness failed'}
+    Write-Host 'Gateway: http://127.0.0.1:10010; WebSocket: ws://127.0.0.1:10010/ws/chat'
 } catch {
     & (Join-Path $PSScriptRoot 'stop-backend.ps1')
     throw

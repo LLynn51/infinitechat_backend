@@ -30,7 +30,7 @@ func NewServiceContext(c config.Config) *ServiceContext {
 	if c.DataSource != "" {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
-		backend, err := app.Open(ctx, app.Config{DataSource: c.DataSource, OTPSecret: c.OTPSecret, AutoMigrate: c.AutoMigrate})
+		backend, err := app.Open(ctx, app.Config{ProxySecret: c.ProxySecret, DataSource: c.DataSource, OTPSecret: c.OTPSecret, AutoMigrate: c.AutoMigrate})
 		if err != nil {
 			panic(err)
 		}

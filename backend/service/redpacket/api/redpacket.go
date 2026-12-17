@@ -5,6 +5,7 @@ package main
 
 import (
 	"backend/common/authhttp"
+	registry "backend/common/etcd"
 	"context"
 	"flag"
 	"fmt"
@@ -34,6 +35,11 @@ func main() {
 
 	ctx := svc.NewServiceContext(c)
 	defer ctx.Close()
+	registration, err := registry.Start(context.Background(), c.Registry, registry.Endpoint{Service: "redpacket.api"})
+	if err != nil {
+		panic(err)
+	}
+	defer registration.Close()
 	background, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	done := make(chan struct{})

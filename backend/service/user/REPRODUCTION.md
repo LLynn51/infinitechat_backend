@@ -255,3 +255,17 @@ MySQL 的主机端口 `3306` 可连接，但没有猜测或验证其账号密码
 - 真实 MySQL 测试覆盖 20 路发送/领取幂等、群金额守恒、加入资格、消息键碰撞回滚、入账后领取记录失败、退款通知失败和重试恢复、后台重启/禁用发送者退款及人工差异检测。HTTP 四接口覆盖鉴权/越权/非法金额/余额不足/精确字符串返回。
 - 最终 verify.ps1 -Integration、相关 go vet 和 verify-linux.ps1 均通过；实际五个服务启动健康、认证 RPC 健康，应用库只读对账返回零差异，迁移 008/009 非 dirty。继续复用原有十个固定测试身份。
 - 详细语义见 backend/docs/REDPACKETS.md。跨节点即时投递与 Gateway/Kafka 属于 B08，生产容器和完整验收属于 B09，整体目标仍在进行。
+
+## B08：Gateway、服务发现与可靠事件（2026-12-16）
+
+- 实现 Gateway HTTP/WS 代理、精确 CORS、Token 校验和四类后端发现；业务服务再次校验身份，客户端身份 Header 不被信任。登录/刷新与媒体使用稳定 Gateway 地址 10010。
+- 新增独立 PROXY_SECRET 私有配置，签名客户端 IP 与时间；后端只接受有效且新鲜的签名选择限流桶，普通转发 Header 不能伪造身份或限流 IP。
+- HTTP/Realtime 节点使用独立 etcd lease 续租、自动重注册，拒绝覆盖存活的相同 NodeID；Resolver 使用 revision 快照/监听、撤销和 TTL 处理，失联时限时探测并撤下缓存，恢复后重取快照。
+- 新增 Eventbus 进程。Outbox 通过数据库领导锁协调发布器，按消息序号阻止同流越过失败前序；Kafka 全确认后标记发布，失败持久退避 1–60 秒，忙碌时连续排空。
+- 使用参考项目锁定版本 kafka-go v0.4.47。每个 Realtime 节点独立稳定消费组，事件匹配本机连接；消息、系统通知、机器人与红包共用已持久化事件路径。主机/容器 Kafka listener 分离，真实 Linux 客户端可用。
+- 消费者检查 Envelope 与权威 Outbox 的 ID、topic/key、时间和内容，拒绝伪造消息；数字规范化保留 json.Number。暂时失败保留 offset，坏记录持久死信后跳过，源记录损坏进入隔离表。
+- WS 按消息序号和最近通知 ID 去重，写前重查凭据、成员/加入边界、通知归属/已读。客户端重连或序号缺口仍通过历史/离线恢复，不将入队视为客户端已读。
+- 新增 Outbox 流索引及安全可恢复的 plain-column CREATE INDEX 迁移支持；实际验证索引 DDL 提交后、迁移标记前中断可继续。原 SQL 历史保持不变。
+- 真实 MySQL/Kafka/etcd 测试覆盖发布失败/顺序/领导互斥、双节点 Gateway WS、通知及 HTTP 红包推送、重复去重、坏 JSON/篡改死信、真实生产者连接失败后的补投递、消费组重启恢复、节点撤销重连、lease 丢失/重复节点/TTL 和发现失联保护。
+- 最终 verify.ps1 -Integration、全量 go vet ./... 和 verify-linux.ps1 通过；实际七服务健康、认证 RPC、Gateway readyz 200 和匿名资料 401 验证通过，六个独立依赖健康，迁移 010 非 dirty。
+- 详细边界和部署配置见 backend/docs/DISTRIBUTED.md。继续使用原十个固定测试身份；整体目标尚待 B09 容器部署和逐项完整验收。

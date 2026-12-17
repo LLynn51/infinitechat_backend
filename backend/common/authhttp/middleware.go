@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"log/slog"
-	"net"
 	"net/http"
 	"strings"
 	"time"
@@ -60,12 +59,10 @@ func Guard(service *account.Service) func(http.HandlerFunc) http.HandlerFunc {
 			w.Header().Set("X-Content-Type-Options", "nosniff")
 			r.Body = http.MaxBytesReader(w, r.Body, 64<<10)
 			if service != nil && strings.HasPrefix(r.URL.Path, "/api/user/") {
-				peer, _, err := net.SplitHostPort(r.RemoteAddr)
-				if err != nil {
-					peer = r.RemoteAddr
-				}
-				// Do not accept spoofable X-Forwarded-For values. A deployment using
-				// a reverse proxy must enforce its public IP limits at that proxy too.
+				peer := peerIP(r, service.Config.ProxySecret)
+				var err error
+				// Only the signed Gateway peer is trusted. Ordinary forwarded/user
+				// headers cannot choose an IP bucket or a business identity.
 				if r.URL.Path == "/api/user/sendCaptcha" {
 					err = service.Limit(r.Context(), "otp-ip:"+peer, 30, time.Hour)
 				} else if r.URL.Path == "/api/user/loginPassword" || r.URL.Path == "/api/user/register" || r.URL.Path == "/api/user/updatePassword" {

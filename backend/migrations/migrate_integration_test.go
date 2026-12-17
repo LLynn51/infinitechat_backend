@@ -62,6 +62,18 @@ func TestIntegrationMigrationsAndTransactions(t *testing.T) {
 	if err != nil || len(versions) == 0 || versions[0].Dirty {
 		t.Fatalf("invalid migration status: %+v %v", versions, err)
 	}
+	// Simulate a process crash after MySQL committed index DDL, before marking
+	// the migration complete. The existing definition must resume unchanged.
+	if _, err := db.Exec("UPDATE schema_migrations SET dirty=TRUE WHERE name='010_events.sql'"); err != nil {
+		t.Fatal(err)
+	}
+	if err := migrations.Apply(ctx, db); err != nil {
+		t.Fatal("index migration could not resume", err)
+	}
+	var indexColumns string
+	if err := db.QueryRow("SELECT GROUP_CONCAT(column_name ORDER BY seq_in_index) FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name='event_outbox' AND index_name='idx_outbox_stream'").Scan(&indexColumns); err != nil || indexColumns != "topic,aggregate_key,published_at,created_at,event_id" {
+		t.Fatal("incorrect outbox stream index", indexColumns, err)
+	}
 	for _, table := range []string{"user", "friend", "apply_friend", "session", "user_session", "user_balance", "balance_log", "message", "system_notification", "red_packet", "red_packet_receive"} {
 		var count int
 		if err := db.QueryRowContext(ctx, "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name=?", table).Scan(&count); err != nil || count != 1 {

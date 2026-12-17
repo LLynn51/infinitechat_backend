@@ -3,6 +3,7 @@ package realtime
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -13,11 +14,13 @@ import (
 
 	"backend/common/account"
 	"backend/common/authhttp"
+	"backend/common/events"
 	"backend/common/messaging"
 	ws "github.com/gorilla/websocket"
 )
 
 type Config struct {
+	Distributed    bool
 	AllowedOrigins []string
 	AuthInterval   time.Duration
 	PingInterval   time.Duration
@@ -37,10 +40,11 @@ type Failure struct {
 	ClientMessageID string `json:"clientMessageId,omitempty"`
 }
 type Frame struct {
-	Event   string             `json:"event"`
-	Message *messaging.Message `json:"message,omitempty"`
-	Ack     *Ack               `json:"ack,omitempty"`
-	Error   *Failure           `json:"error,omitempty"`
+	Notification *events.Notification `json:"notification,omitempty"`
+	Event        string               `json:"event"`
+	Message      *messaging.Message   `json:"message,omitempty"`
+	Ack          *Ack                 `json:"ack,omitempty"`
+	Error        *Failure             `json:"error,omitempty"`
 }
 type Hub struct {
 	Accounts *account.Service
@@ -51,12 +55,15 @@ type Hub struct {
 	streams  [256]sync.Mutex
 }
 type client struct {
-	hub      *Hub
-	conn     *ws.Conn
-	identity account.Identity
-	send     chan Frame
-	done     chan struct{}
-	once     sync.Once
+	hub         *Hub
+	conn        *ws.Conn
+	identity    account.Identity
+	send        chan Frame
+	done        chan struct{}
+	once        sync.Once
+	delivered   map[int64]int64
+	notices     map[int64]bool
+	noticeOrder []int64
 }
 
 func New(accounts *account.Service, messages *messaging.Service, cfg Config) *Hub {
@@ -114,7 +121,7 @@ func (h *Hub) Handle(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		return
 	}
-	c := &client{hub: h, conn: conn, identity: identity, send: make(chan Frame, 64), done: make(chan struct{})}
+	c := &client{hub: h, conn: conn, identity: identity, send: make(chan Frame, 64), done: make(chan struct{}), delivered: map[int64]int64{}, notices: map[int64]bool{}}
 	h.mu.Lock()
 	if h.clients[identity.UserID] == nil {
 		h.clients[identity.UserID] = map[*client]struct{}{}
@@ -202,7 +209,7 @@ func (c *client) readLoop() {
 		if err == nil {
 			m := result.Message
 			c.enqueue(Frame{Event: "ack", Ack: &Ack{MessageID: m.MessageID, SessionID: m.SessionID, Seq: m.Seq, ClientMessageID: m.ClientMessageID, Durable: true, Duplicate: result.Duplicate}})
-			if !result.Duplicate {
+			if !result.Duplicate && !c.hub.Config.Distributed {
 				c.hub.Publish(result.Message, result.Recipients)
 				for _, reply := range result.Replies {
 					c.hub.Publish(reply, result.Recipients)
@@ -253,6 +260,26 @@ func (c *client) writeLoop() {
 				var joined int64
 				joined, _, err = c.hub.Messages.CanRead(ctx, c.hub.Messages.DB, c.identity.UserID, int64(frame.Message.SessionID))
 				hidden = err == nil && int64(frame.Message.Seq) < joined
+				if errors.Is(err, account.Forbidden) {
+					hidden = true
+					err = nil
+				}
+				if last, ok := c.delivered[int64(frame.Message.SessionID)]; ok && int64(frame.Message.Seq) <= last {
+					hidden = true
+				}
+			}
+			if err == nil && frame.Notification != nil {
+				n := frame.Notification
+				hidden = n.ReceiverID != c.identity.UserID || c.notices[n.ID]
+				if !hidden {
+					var read bool
+					err = c.hub.Messages.DB.QueryRowContext(ctx, "SELECT is_read FROM system_notification WHERE id=? AND receiver_id=?", n.ID, c.identity.UserID).Scan(&read)
+					if errors.Is(err, sql.ErrNoRows) {
+						hidden = true
+						err = nil
+					}
+					hidden = hidden || read
+				}
 			}
 			cancel()
 			if err != nil {
@@ -265,8 +292,53 @@ func (c *client) writeLoop() {
 			if err := c.conn.WriteJSON(frame); err != nil {
 				return
 			}
+			if frame.Message != nil {
+				if len(c.delivered) >= 1024 {
+					c.delivered = map[int64]int64{}
+				}
+				c.delivered[int64(frame.Message.SessionID)] = int64(frame.Message.Seq)
+			}
+			if frame.Notification != nil {
+				id := frame.Notification.ID
+				c.notices[id] = true
+				c.noticeOrder = append(c.noticeOrder, id)
+				if len(c.noticeOrder) > 4096 {
+					delete(c.notices, c.noticeOrder[0])
+					c.noticeOrder = c.noticeOrder[1:]
+				}
+			}
 		}
 	}
+}
+
+// AcceptEvent is called only after the bus validates the committed outbox.
+func (h *Hub) AcceptEvent(ctx context.Context, e events.Envelope) error {
+	if err := e.Validate(); err != nil {
+		return err
+	}
+	if e.Topic == events.MessageTopic {
+		var message messaging.Event
+		if err := json.Unmarshal(e.Payload, &message); err != nil {
+			return err
+		}
+		h.Publish(message.Message, message.Recipients)
+		return nil
+	}
+	var notification events.Notification
+	if err := json.Unmarshal(e.Payload, &notification); err != nil {
+		return err
+	}
+	h.mu.RLock()
+	targets := []*client{}
+	for client := range h.clients[notification.ReceiverID] {
+		targets = append(targets, client)
+	}
+	h.mu.RUnlock()
+	for _, client := range targets {
+		copy := notification
+		client.enqueue(Frame{Event: "notification", Notification: &copy})
+	}
+	return nil
 }
 func (h *Hub) Publish(message messaging.Message, recipients []messaging.ID) {
 	h.mu.RLock()

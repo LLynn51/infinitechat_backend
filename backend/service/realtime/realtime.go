@@ -13,6 +13,8 @@ import (
 	"time"
 
 	"backend/common/app"
+	registry "backend/common/etcd"
+	"backend/common/kafka"
 	"backend/common/realtime"
 	"backend/service/realtime/internal/config"
 	"github.com/zeromicro/go-zero/core/conf"
@@ -26,14 +28,41 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	startup, cancel := context.WithTimeout(ctx, 30*time.Second)
-	backend, err := app.Open(startup, app.Config{DataSource: c.DataSource, OTPSecret: c.OTPSecret, AutoMigrate: c.AutoMigrate})
+	backend, err := app.Open(startup, app.Config{ProxySecret: c.ProxySecret, DataSource: c.DataSource, OTPSecret: c.OTPSecret, AutoMigrate: c.AutoMigrate})
 	cancel()
 	if err != nil {
 		log.Fatal(err)
 	}
 	defer backend.Close()
-	hub := realtime.New(backend.Accounts, backend.Messages, realtime.Config{AllowedOrigins: c.AllowedOrigins})
+	hub := realtime.New(backend.Accounts, backend.Messages, realtime.Config{AllowedOrigins: c.AllowedOrigins, Distributed: len(c.Bus.Brokers) > 0})
 	defer hub.Close()
+	if len(c.Bus.Brokers) > 0 {
+		startup, cancel := context.WithTimeout(ctx, 30*time.Second)
+		bus, err := kafka.New(startup, backend.DB, c.Bus)
+		cancel()
+		if err != nil {
+			log.Fatal(err)
+		}
+		defer bus.Close()
+		node := c.Registry.NodeID
+		if node == "" {
+			node, _ = os.Hostname()
+		}
+		done := make(chan struct{})
+		go func() {
+			defer close(done)
+			if err := bus.Consume(ctx, node, hub.AcceptEvent); err != nil && ctx.Err() == nil {
+				log.Printf("event consumer stopped: %v", err)
+				stop()
+			}
+		}()
+		defer func() { stop(); <-done }()
+	}
+	registration, err := registry.Start(ctx, c.Registry, registry.Endpoint{Service: "realtime", WSURL: c.AdvertiseWSURL})
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer registration.Close()
 	health := http.NewServeMux()
 	health.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
 		json.NewEncoder(w).Encode(map[string]any{"service": c.Name, "status": "ok", "online": hub.Online()})

@@ -1,6 +1,11 @@
 Name: redpacket-api
 Host: 127.0.0.1
 Port: 8103
+ProxySecret: "${PROXY_SECRET}"
+Registry:
+    Endpoints: ["${ETCD_ENDPOINT}"]
+    NodeID: redpacket-local
+    AdvertiseURL: "http://127.0.0.1:8103"
 
 DevServer:
     Enabled: false

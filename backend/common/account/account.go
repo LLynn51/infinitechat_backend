@@ -46,6 +46,7 @@ type Sender interface {
 	Send(context.Context, string, string, string) error
 }
 type Config struct {
+	ProxySecret    string
 	OTPSecret      string
 	AccessTTL      time.Duration
 	RefreshTTL     time.Duration

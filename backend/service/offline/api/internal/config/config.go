@@ -3,10 +3,15 @@
 
 package config
 
-import "github.com/zeromicro/go-zero/rest"
+import (
+	registry "backend/common/etcd"
+	"github.com/zeromicro/go-zero/rest"
+)
 
 type Config struct {
 	rest.RestConf
+	ProxySecret string          `json:",optional"`
+	Registry    registry.Config `json:",optional"`
 	DataSource  string
 	OTPSecret   string
 	AutoMigrate bool `json:",default=false"`

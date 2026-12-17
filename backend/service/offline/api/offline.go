@@ -5,6 +5,8 @@ package main
 
 import (
 	"backend/common/authhttp"
+	registry "backend/common/etcd"
+	"context"
 	"flag"
 	"fmt"
 
@@ -29,6 +31,11 @@ func main() {
 
 	ctx := svc.NewServiceContext(c)
 	defer ctx.Close()
+	registration, err := registry.Start(context.Background(), c.Registry, registry.Endpoint{Service: "offline.api"})
+	if err != nil {
+		panic(err)
+	}
+	defer registration.Close()
 	authhttp.InstallErrorHandler()
 	server.Use(authhttp.Guard(ctx.Account))
 	handler.RegisterHandlers(server, ctx)
